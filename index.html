@@ -60,7 +60,11 @@
 
       <!-- Navigation Tabs -->
       <nav class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl" aria-label="Main navigation">
-        <button id="nav-workout" data-tab="workout" class="tab-btn active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5">
+        <button id="nav-progress" data-tab="progress" class="tab-btn active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5">
+          <i data-lucide="trending-up" class="w-4 h-4"></i>
+          <span>Progress</span>
+        </button>
+        <button id="nav-workout" data-tab="workout" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
           <i data-lucide="dumbbell" class="w-4 h-4"></i>
           <span>Workout</span>
         </button>
@@ -72,10 +76,6 @@
           <i data-lucide="target" class="w-4 h-4"></i>
           <span>Putting</span>
         </button>
-        <button id="nav-progress" data-tab="progress" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
-          <i data-lucide="trending-up" class="w-4 h-4"></i>
-          <span>Progress</span>
-        </button>
         <button id="nav-bot" data-tab="bot" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
           <i data-lucide="message-square" class="w-4 h-4"></i>
           <span>Coach Bot</span>
@@ -86,8 +86,18 @@
   </header>
 
   <main class="max-w-5xl mx-auto px-4 py-5 space-y-5">
-    <!-- Weekly Summary Banner (always visible) -->
-    <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+    <!-- Weekly Summary Banner (timer hidden on Progress tab) -->
+    <section class="space-y-2">
+      <div id="summary-banner-header" class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+            <i data-lucide="dumbbell" class="w-3.5 h-3.5 text-teal-700"></i>
+            <span>Regular Workouts</span>
+          </h2>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-200/70 text-slate-600">Weekly goal, total workouts &amp; streak (excludes putting)</span>
+        </div>
+      </div>
+      <div id="summary-banner" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
       <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
         <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
           <span>This Week</span>
@@ -124,7 +134,7 @@
       </div>
 
       <!-- Quick Timer Widget -->
-      <div class="bg-slate-900 text-white rounded-2xl p-3.5 shadow-sm flex flex-col justify-between">
+      <div id="quick-timer-card" class="hidden bg-slate-900 text-white rounded-2xl p-3.5 shadow-sm flex flex-col justify-between">
         <div class="flex items-center justify-between">
           <span class="text-xs text-slate-300 font-medium">Hold / Rest Timer</span>
           <button id="timer-mute-btn" class="text-slate-300 hover:text-white p-0.5 rounded" title="Toggle sound">
@@ -144,10 +154,11 @@
           <button data-preset="45" class="timer-preset text-[11px] px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200">0:45</button>
         </div>
       </div>
+      </div>
     </section>
 
-    <!-- TAB 1: WORKOUT LOGGER -->
-    <section id="tab-workout" class="space-y-4">
+    <!-- TAB: WORKOUT LOGGER -->
+    <section id="tab-workout" class="hidden space-y-4">
       <!-- Filter & Action Bar -->
       <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-1.5" id="category-filters">
@@ -233,36 +244,64 @@
     <!-- TAB: DAILY PUTTING PRACTICE -->
     <section id="tab-putting" class="hidden space-y-4">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <!-- Metronome Card -->
+        <!-- Metronome Card (Google-style Precision Web Audio Metronome) -->
         <div class="bg-slate-900 text-white rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
-          <div class="flex items-center justify-between">
+          <div class="flex items-start justify-between gap-2">
             <div>
               <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-400/30">Putting Tempo</span>
               <h2 class="text-lg font-bold mt-1.5">Putting Metronome</h2>
-              <p class="text-xs text-slate-300">Default 60 BPM for smooth, repeatable pendulum tempo.</p>
+              <p class="text-xs text-slate-300">Precision audio-clock tempo • Default 60 BPM</p>
             </div>
-            <div id="metro-pulse" class="w-10 h-10 rounded-full bg-slate-800 border-2 border-slate-700 flex items-center justify-center transition-transform duration-75">
-              <div class="w-3 h-3 rounded-full bg-teal-400"></div>
-            </div>
-          </div>
-
-          <div class="flex items-center justify-between gap-4 bg-slate-800/70 rounded-xl p-3.5">
-            <div>
-              <div class="text-3xl font-bold tabular-nums"><span id="metro-bpm-display">60</span> <span class="text-sm font-medium text-slate-400">BPM</span></div>
-            </div>
-            <div class="flex items-center gap-2">
-              <button id="metro-bpm-down" class="w-9 h-9 rounded-xl bg-slate-700 hover:bg-slate-600 text-sm font-bold">-2</button>
-              <button id="metro-bpm-60" class="px-2.5 h-9 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-semibold">60</button>
-              <button id="metro-bpm-up" class="w-9 h-9 rounded-xl bg-slate-700 hover:bg-slate-600 text-sm font-bold">+2</button>
+            <div class="flex items-center gap-1 bg-slate-800 p-1 rounded-xl border border-slate-700" role="group" aria-label="Beats per bar">
+              <button type="button" data-metro-beats="1" class="metro-beats-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-teal-600 text-white">1</button>
+              <button type="button" data-metro-beats="2" class="metro-beats-btn px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white">2/4</button>
+              <button type="button" data-metro-beats="4" class="metro-beats-btn px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white">4/4</button>
             </div>
           </div>
 
-          <input id="metro-slider" type="range" min="40" max="100" value="60" class="w-full accent-teal-500" />
+          <!-- Visual Beat Indicator -->
+          <div id="metro-beat-dots" class="flex items-center justify-center gap-2.5 h-5" aria-live="off">
+            <span class="metro-dot w-3 h-3 rounded-full bg-slate-700 transition-all duration-75"></span>
+          </div>
 
-          <button id="metro-toggle-btn" class="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-sm font-semibold flex items-center justify-center gap-2">
-            <i data-lucide="play" class="w-4 h-4"></i>
-            <span>Start Metronome</span>
-          </button>
+          <!-- Big Google-Style BPM Readout with - / + -->
+          <div class="flex items-center justify-center gap-6 py-1">
+            <button id="metro-bpm-down" type="button" aria-label="Decrease BPM by 1" class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xl font-bold flex items-center justify-center transition-colors">−</button>
+            <div class="text-center min-w-[110px]">
+              <div id="metro-bpm-display" class="text-5xl font-bold tabular-nums tracking-tight leading-none">60</div>
+              <div class="text-xs font-semibold tracking-widest uppercase text-slate-400 mt-1">BPM</div>
+            </div>
+            <button id="metro-bpm-up" type="button" aria-label="Increase BPM by 1" class="w-11 h-11 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xl font-bold flex items-center justify-center transition-colors">+</button>
+          </div>
+
+          <!-- Smooth BPM Slider (40 - 218 BPM) -->
+          <div class="space-y-2">
+            <input id="metro-slider" type="range" min="40" max="218" value="60" aria-label="Metronome BPM" class="w-full accent-teal-400 cursor-pointer" />
+            <div class="flex items-center justify-between text-[11px] text-slate-400">
+              <span>40</span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-metro-preset="50" class="metro-preset-btn px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">50</button>
+                <button type="button" id="metro-bpm-60" data-metro-preset="60" class="metro-preset-btn px-2 py-0.5 rounded-md bg-slate-700 hover:bg-slate-600 text-teal-300 font-semibold">60</button>
+                <button type="button" data-metro-preset="72" class="metro-preset-btn px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">72</button>
+                <button type="button" data-metro-preset="80" class="metro-preset-btn px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold">80</button>
+              </div>
+              <span>218</span>
+            </div>
+          </div>
+
+          <!-- Play / Pause Circle + Volume Control -->
+          <div class="flex items-center justify-between gap-4 pt-1">
+            <div class="flex items-center gap-2 flex-1 max-w-[160px]">
+              <i data-lucide="volume-2" class="w-4 h-4 text-slate-400 shrink-0"></i>
+              <input id="metro-volume-slider" type="range" min="0" max="100" value="100" aria-label="Metronome volume" class="w-full accent-teal-400 cursor-pointer" />
+            </div>
+            <button id="metro-toggle-btn" type="button" aria-label="Start Metronome" class="w-14 h-14 rounded-full bg-teal-500 hover:bg-teal-400 text-slate-950 shadow-lg flex items-center justify-center transition-all shrink-0">
+              <i data-lucide="play" class="w-6 h-6 fill-current ml-0.5"></i>
+            </button>
+            <div class="flex-1 max-w-[160px] text-right">
+              <span id="metro-status-label" class="text-xs font-medium text-slate-400">Ready</span>
+            </div>
+          </div>
         </div>
 
         <!-- Daily Putting Logger Card -->
@@ -298,7 +337,7 @@
               </div>
               <div>
                 <label class="block text-xs font-semibold text-slate-700 mb-1">BPM</label>
-                <input id="putting-bpm-input" type="number" min="30" max="120" value="60" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2" />
+                <input id="putting-bpm-input" type="number" min="40" max="218" value="60" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2" />
               </div>
             </div>
             <div>
@@ -326,12 +365,12 @@
       </div>
     </section>
 
-    <!-- TAB 2: PROGRESS & HISTORY -->
-    <section id="tab-progress" class="hidden space-y-4">
+    <!-- TAB 1: PROGRESS & HISTORY -->
+    <section id="tab-progress" class="space-y-6">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="text-base font-bold text-slate-900">Progress &amp; Consistency</h2>
-          <p class="text-xs text-slate-500">Track your 3+ workouts/week target and cable weight progression.</p>
+          <p class="text-xs text-slate-500">Review your workout consistency first, followed by your daily putting progress.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
           <button id="load-sample-btn" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700">
@@ -347,45 +386,105 @@
         </div>
       </div>
 
-      <!-- Charts Grid -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- SECTION 1: WORKOUT PROGRESS -->
+      <div id="progress-workout-section" class="space-y-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-7 h-7 rounded-lg bg-teal-700 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="dumbbell" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Workout Progress</h3>
+            <p class="text-xs text-slate-500">Weekly frequency, cable weight progression, and workout sessions.</p>
+          </div>
+        </div>
+
+        <!-- Workout Charts Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h4 class="text-sm font-semibold text-slate-900">Weekly Workouts (Goal: 3+)</h4>
+              <span class="text-xs text-slate-500">Last 6 weeks</span>
+            </div>
+            <div class="relative h-72">
+              <canvas id="weeklyChart"></canvas>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="flex items-center justify-between mb-3 gap-2">
+              <h4 class="text-sm font-semibold text-slate-900">Weight Progression (lbs)</h4>
+              <select id="chart-exercise-select" class="text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-700"></select>
+            </div>
+            <div class="relative h-72">
+              <canvas id="weightChart"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- 28-Day Workout Consistency -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <div class="flex items-center justify-between mb-3">
-            <h3 class="text-sm font-semibold text-slate-900">Weekly Workouts (Goal: 3+)</h3>
-            <span class="text-xs text-slate-500">Last 6 weeks</span>
+            <h4 class="text-sm font-semibold text-slate-900">28-Day Workout Consistency</h4>
+            <div class="flex items-center gap-2 text-xs text-slate-500">
+              <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-100 border border-slate-200 inline-block"></span> Rest</span>
+              <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-teal-600 inline-block"></span> Logged</span>
+            </div>
           </div>
-          <div class="relative h-72">
-            <canvas id="weeklyChart"></canvas>
+          <div id="consistency-grid" class="grid grid-cols-7 gap-2"></div>
+        </div>
+
+        <!-- Workout History Log -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <h4 class="text-sm font-semibold text-slate-900 mb-3">Workout Session History</h4>
+          <div id="history-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- SECTION 2: PUTTING PROGRESS -->
+      <div id="progress-putting-section" class="space-y-4 pt-5 border-t border-slate-200">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="target" class="w-4 h-4"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Putting Progress</h3>
+              <p class="text-xs text-slate-500">Daily stroke tempo and putting practice consistency.</p>
+            </div>
+          </div>
+          <button id="progress-open-putting-btn" type="button" class="px-3 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="target" class="w-3.5 h-3.5"></i>
+            <span>Open Putting Tab</span>
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+            <div class="text-xs text-slate-500">Daily Streak</div>
+            <div class="text-xl font-bold text-slate-900 mt-0.5"><span id="progress-putting-streak">0</span> <span class="text-xs font-normal text-slate-500">days</span></div>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+            <div class="text-xs text-slate-500">Putting Sessions</div>
+            <div id="progress-putting-total" class="text-xl font-bold text-slate-900 mt-0.5">0</div>
+          </div>
+          <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+            <div class="text-xs text-slate-500">Total Practice</div>
+            <div class="text-xl font-bold text-slate-900 mt-0.5"><span id="progress-putting-mins">0</span> <span class="text-xs font-normal text-slate-500">min</span></div>
           </div>
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <div class="flex items-center justify-between mb-3 gap-2">
-            <h3 class="text-sm font-semibold text-slate-900">Weight Progression (lbs)</h3>
-            <select id="chart-exercise-select" class="text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-700"></select>
+          <div class="flex items-center justify-between mb-3">
+            <h4 class="text-sm font-semibold text-slate-900">28-Day Putting Consistency</h4>
+            <span id="progress-putting-today-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">Not logged today</span>
           </div>
-          <div class="relative h-72">
-            <canvas id="weightChart"></canvas>
-          </div>
+          <div id="progress-putting-grid" class="grid grid-cols-7 gap-2"></div>
         </div>
-      </div>
 
-      <!-- 28-Day Consistency Grid -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-sm font-semibold text-slate-900">28-Day Consistency</h3>
-          <div class="flex items-center gap-2 text-xs text-slate-500">
-            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-100 border border-slate-200 inline-block"></span> Rest</span>
-            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-teal-600 inline-block"></span> Workout Logged</span>
-          </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <h4 class="text-sm font-semibold text-slate-900 mb-3">Putting Session History</h4>
+          <div id="progress-putting-history-list" class="space-y-2"></div>
         </div>
-        <div id="consistency-grid" class="grid grid-cols-7 gap-2"></div>
-      </div>
-
-      <!-- Workout History Log -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-        <h3 class="text-sm font-semibold text-slate-900 mb-3">Session History</h3>
-        <div id="history-list" class="space-y-2.5"></div>
       </div>
     </section>
 
@@ -622,9 +721,10 @@
         name: 'Pigeon Stretch',
         category: 'hip-mobility',
         type: 'timed',
+        timeAdjustable: true,
         sets: 2,
-        repsLabel: '60s / side',
-        durationSec: 60,
+        repsLabel: '30 seconds a side',
+        durationSec: 30,
         weight: 0,
         cue: 'Deep glute and external hip opener; relieves seated dental stiffness and frees your golf turn.',
         tag: 'Hip Mobility'
@@ -647,7 +747,7 @@
         category: 'core-routine',
         type: 'weighted',
         sets: 3,
-        repsLabel: '5 / side (walking)',
+        repsLabel: 'Walking',
         durationSec: 0,
         weight: 17,
         cue: 'Press KB overhead with knee drive, hinge into single-leg RDL, step forward & alternate. Builds hip stability, balance & shoulder control.',
@@ -720,7 +820,7 @@
       legCompletedSteps: {}, // { step: true/false }
       puttingHistory: [], // [{ id, dateISO, mins, bpm, note }]
       activeFilter: 'all',
-      activeTab: 'workout',
+      activeTab: 'progress',
       weeklyGoal: 3,
       botMessages: [
         {
@@ -743,6 +843,21 @@
     let weightChartInstance = null;
     let confirmCallback = null;
 
+    function normalizeExercises(exercises) {
+      if (!Array.isArray(exercises)) return;
+      exercises.forEach(ex => {
+        if (ex.id === 'pigeon-stretch') {
+          ex.timeAdjustable = true;
+          if (!ex.customDurationSet && (!ex.durationSec || ex.durationSec === 60)) {
+            ex.durationSec = 30;
+          }
+          ex.repsLabel = `${formatDurationFull(ex.durationSec || 30)} a side`;
+        } else if (ex.id === 'kb-walk-press-rdl') {
+          ex.repsLabel = 'Walking';
+        }
+      });
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -755,6 +870,7 @@
       } catch (e) {
         // Ignore storage errors in restricted environments
       }
+      normalizeExercises(state.exercises);
     }
 
     function saveState(skipCloud = false) {
@@ -818,6 +934,34 @@
       const m = Math.floor(sec / 60);
       const s = sec % 60;
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function formatDurationBadge(sec) {
+      const total = Math.max(15, sec || 30);
+      if (total < 60) return `${total}s`;
+      const mins = Math.floor(total / 60);
+      const rem = total % 60;
+      return rem === 0 ? `${mins} min` : `${mins}m ${rem}s`;
+    }
+
+    function formatDurationFull(sec) {
+      const total = Math.max(15, sec || 30);
+      if (total < 60) return `${total} seconds`;
+      const mins = Math.floor(total / 60);
+      const rem = total % 60;
+      if (rem === 0) return mins === 1 ? '1 minute' : `${mins} minutes`;
+      return `${mins}m ${rem}s`;
+    }
+
+    function isTimeAdjustableExercise(ex) {
+      return Boolean(ex && (ex.timeAdjustable || ex.id === 'pigeon-stretch'));
+    }
+
+    function getExerciseButtonCount(ex) {
+      if (ex && (ex.id === 'dead-hangs' || ex.id === 'weighted-toe-touches')) {
+        return ex.sets || 1;
+      }
+      return Math.max(5, (ex && ex.sets) || 1);
     }
 
     function updateTimerUI() {
@@ -946,15 +1090,26 @@
       }
 
       container.innerHTML = filtered.map(ex => {
-        const doneArr = state.todayCompletedSets[ex.id] || Array(ex.sets).fill(false);
+        const btnCount = getExerciseButtonCount(ex);
+        const doneArr = state.todayCompletedSets[ex.id] || Array(btnCount).fill(false);
         const allDone = doneArr.filter(Boolean).length >= ex.sets;
+        const adjustableTime = isTimeAdjustableExercise(ex);
+        const durationSec = ex.durationSec || (ex.id === 'pigeon-stretch' ? 30 : 60);
+        let summaryLabel;
+        if (adjustableTime) {
+          summaryLabel = `${formatDurationFull(durationSec)} a side`;
+        } else if (ex.id === 'kb-walk-press-rdl') {
+          summaryLabel = 'Walking';
+        } else {
+          summaryLabel = `${ex.sets} ${ex.sets === 1 ? 'set' : 'sets'} × ${ex.repsLabel}`;
+        }
         const catBadge = ex.category === 'core-routine'
           ? 'bg-teal-50 text-teal-800 border-teal-200'
           : ex.category === 'hip-mobility'
           ? 'bg-amber-50 text-amber-800 border-amber-200'
           : 'bg-indigo-50 text-indigo-800 border-indigo-200';
 
-        const setPills = Array.from({ length: ex.sets }, (_, idx) => {
+        const setPills = Array.from({ length: btnCount }, (_, idx) => {
           const isDone = Boolean(doneArr[idx]);
           return `<button data-action="toggle-set" data-id="${ex.id}" data-set="${idx}" class="set-pill ${isDone ? 'done' : 'bg-slate-50 text-slate-700 border-slate-300 hover:border-teal-600'} border rounded-lg px-2.5 py-1 text-xs font-semibold">Set ${idx + 1}</button>`;
         }).join('');
@@ -980,7 +1135,7 @@
             <div class="space-y-2.5 pt-2 border-t border-slate-100">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="text-xs font-semibold text-slate-700">
-                  <span>${ex.sets} ${ex.sets === 1 ? 'set' : 'sets'} × ${ex.repsLabel}</span>
+                  <span>${summaryLabel}</span>
                 </div>
                 ${ex.type === 'weighted' ? `
                   <div class="flex items-center gap-1.5 bg-slate-100 rounded-lg px-1.5 py-1">
@@ -988,10 +1143,21 @@
                     <span class="text-xs font-bold text-slate-900 min-w-[46px] text-center">${ex.weight} lbs</span>
                     <button data-action="weight-up" data-id="${ex.id}" class="w-6 h-6 rounded bg-white border border-slate-200 text-xs font-bold hover:bg-slate-50">+</button>
                   </div>
+                ` : adjustableTime ? `
+                  <div class="flex items-center gap-1.5">
+                    <div class="flex items-center gap-1.5 bg-slate-100 rounded-lg px-1.5 py-1">
+                      <button data-action="time-down" data-id="${ex.id}" class="w-6 h-6 rounded bg-white border border-slate-200 text-xs font-bold hover:bg-slate-50">-</button>
+                      <span class="text-xs font-bold text-slate-900 min-w-[52px] text-center">${formatDurationBadge(durationSec)}</span>
+                      <button data-action="time-up" data-id="${ex.id}" class="w-6 h-6 rounded bg-white border border-slate-200 text-xs font-bold hover:bg-slate-50">+</button>
+                    </div>
+                    <button data-action="start-timer" data-sec="${durationSec}" class="p-1.5 rounded-lg text-teal-700 hover:text-teal-900 bg-teal-50" title="Start ${formatDurationBadge(durationSec)} timer">
+                      <i data-lucide="timer" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
                 ` : `
-                  <button data-action="start-timer" data-sec="${ex.durationSec || 60}" class="text-xs font-semibold text-teal-700 hover:text-teal-900 bg-teal-50 px-2.5 py-1 rounded-lg flex items-center gap-1">
+                  <button data-action="start-timer" data-sec="${durationSec}" class="text-xs font-semibold text-teal-700 hover:text-teal-900 bg-teal-50 px-2.5 py-1 rounded-lg flex items-center gap-1">
                     <i data-lucide="timer" class="w-3.5 h-3.5"></i>
-                    <span>Timer (${formatTime(ex.durationSec || 60)})</span>
+                    <span>Timer (${formatTime(durationSec)})</span>
                   </button>
                 `}
               </div>
@@ -1111,23 +1277,23 @@
         }
       });
 
-      // 3. 28-Day Consistency Grid
-      const grid = document.getElementById('consistency-grid');
+      // 3. 28-Day Workout & Putting Consistency Grids + Putting Progress
       const loggedDates = new Set(state.history.map(h => h.dateISO.slice(0, 10)));
-      const cells = [];
-      for (let i = 27; i >= 0; i--) {
-        const d = new Date();
-        d.setDate(d.getDate() - i);
-        const iso = d.toISOString().slice(0, 10);
-        const hit = loggedDates.has(iso);
-        const label = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-        cells.push(`
-          <div class="h-10 rounded-xl flex flex-col items-center justify-center text-[11px] font-medium border ${hit ? 'bg-teal-600 text-white border-teal-700' : 'bg-slate-50 text-slate-500 border-slate-200'}" title="${label}">
-            <span>${d.getDate()}</span>
-          </div>
-        `);
+      render28DayGrid('consistency-grid', loggedDates, 'bg-teal-600 text-white border-teal-700');
+
+      const putting = computePuttingStats();
+      render28DayGrid('progress-putting-grid', putting.loggedDates, 'bg-emerald-600 text-white border-emerald-700');
+      const progressBadge = document.getElementById('progress-putting-today-badge');
+      if (progressBadge) {
+        progressBadge.textContent = putting.loggedToday ? 'Logged today' : 'Not logged today';
+        progressBadge.className = putting.loggedToday
+          ? 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800'
+          : 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600';
       }
-      grid.innerHTML = cells.join('');
+      document.getElementById('progress-putting-streak').textContent = putting.streak;
+      document.getElementById('progress-putting-total').textContent = putting.totalSessions;
+      document.getElementById('progress-putting-mins').textContent = putting.totalMins;
+      renderPuttingHistoryList('progress-putting-history-list', putting.hist);
 
       // 4. Session History List
       const histContainer = document.getElementById('history-list');
@@ -1137,7 +1303,14 @@
         histContainer.innerHTML = state.history.map(sess => {
           const d = new Date(sess.dateISO);
           const dateStr = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-          const summary = (sess.exercisesSnapshot || []).map(s => `${s.name}${s.weight ? ` (${s.weight} lbs)` : ''}`).join(' • ');
+          const summary = (sess.exercisesSnapshot || []).map(s => {
+            const detail = s.weight
+              ? ` (${s.weight} lbs)`
+              : s.durationSec
+              ? ` (${formatDurationBadge(s.durationSec)} / side)`
+              : '';
+            return `${s.name}${detail}`;
+          }).join(' • ');
           return `
             <div class="border border-slate-200 rounded-xl p-3 flex items-start justify-between gap-3">
               <div>
@@ -1227,7 +1400,17 @@
 
     function switchTab(tab) {
       state.activeTab = tab;
-      ['workout', 'legs', 'putting', 'progress', 'bot'].forEach(t => {
+      const banner = document.getElementById('summary-banner');
+      const timerCard = document.getElementById('quick-timer-card');
+      if (banner && timerCard) {
+        const hideTimer = tab === 'progress';
+        timerCard.classList.toggle('hidden', hideTimer);
+        banner.classList.toggle('grid-cols-1', hideTimer);
+        banner.classList.toggle('sm:grid-cols-3', hideTimer);
+        banner.classList.toggle('grid-cols-2', !hideTimer);
+        banner.classList.toggle('sm:grid-cols-4', !hideTimer);
+      }
+      ['progress', 'workout', 'legs', 'putting', 'bot'].forEach(t => {
         const panel = document.getElementById(`tab-${t}`);
         const btn = document.getElementById(`nav-${t}`);
         if (t === tab) {
@@ -1273,13 +1456,18 @@
 
       if (action === 'toggle-set' && ex) {
         const setIdx = parseInt(target.dataset.set, 10);
-        if (!state.todayCompletedSets[id]) state.todayCompletedSets[id] = Array(ex.sets).fill(false);
+        const btnCount = getExerciseButtonCount(ex);
+        if (!state.todayCompletedSets[id]) state.todayCompletedSets[id] = Array(btnCount).fill(false);
+        while (state.todayCompletedSets[id].length < btnCount) state.todayCompletedSets[id].push(false);
         state.todayCompletedSets[id][setIdx] = !state.todayCompletedSets[id][setIdx];
         saveState();
         renderExercises();
       } else if (action === 'complete-all' && ex) {
+        const btnCount = getExerciseButtonCount(ex);
         const allDone = isExerciseDone(ex);
-        state.todayCompletedSets[id] = Array(ex.sets).fill(!allDone);
+        state.todayCompletedSets[id] = allDone
+          ? Array(btnCount).fill(false)
+          : Array.from({ length: btnCount }, (_, idx) => idx < ex.sets);
         saveState();
         renderExercises();
       } else if (action === 'weight-up' && ex) {
@@ -1288,6 +1476,18 @@
         renderExercises();
       } else if (action === 'weight-down' && ex) {
         ex.weight = Math.max(0, ex.weight - 5);
+        saveState();
+        renderExercises();
+      } else if (action === 'time-up' && ex) {
+        ex.durationSec = (ex.durationSec || 30) + 15;
+        ex.customDurationSet = true;
+        ex.repsLabel = `${formatDurationFull(ex.durationSec)} a side`;
+        saveState();
+        renderExercises();
+      } else if (action === 'time-down' && ex) {
+        ex.durationSec = Math.max(15, (ex.durationSec || 30) - 15);
+        ex.customDurationSet = true;
+        ex.repsLabel = `${formatDurationFull(ex.durationSec)} a side`;
         saveState();
         renderExercises();
       } else if (action === 'start-timer') {
@@ -1342,6 +1542,7 @@
           id: ex.id,
           name: ex.name,
           weight: ex.weight,
+          durationSec: isTimeAdjustableExercise(ex) ? (ex.durationSec || 60) : 0,
           setsDone: (state.todayCompletedSets[ex.id] || []).filter(Boolean).length
         }))
       };
@@ -1649,124 +1850,269 @@
       showToast('Attempt removed');
     });
 
-    function createClickWavDataUri() {
-      const sampleRate = 22050;
-      const numSamples = Math.floor(sampleRate * 0.06);
-      const buffer = new ArrayBuffer(44 + numSamples * 2);
-      const view = new DataView(buffer);
-      const writeStr = (offset, str) => {
-        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
-      };
-      writeStr(0, 'RIFF');
-      view.setUint32(4, 36 + numSamples * 2, true);
-      writeStr(8, 'WAVE');
-      writeStr(12, 'fmt ');
-      view.setUint32(16, 16, true);
-      view.setUint16(20, 1, true);
-      view.setUint16(22, 1, true);
-      view.setUint32(24, sampleRate, true);
-      view.setUint32(28, sampleRate * 2, true);
-      view.setUint16(32, 2, true);
-      view.setUint16(34, 16, true);
-      writeStr(36, 'data');
-      view.setUint32(40, numSamples * 2, true);
-      for (let i = 0; i < numSamples; i++) {
-        const t = i / sampleRate;
-        const env = Math.exp(-t * 65);
-        const freq = 1100 - 400 * (t / 0.06);
-        const sample = Math.sin(2 * Math.PI * freq * t) * env;
-        view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, sample)) * 32767, true);
+    // Google-style Precision Web Audio Metronome
+    let metroRunning = false;
+    let metroBeatsPerBar = 1;
+    let metroCurrentBeat = 0;
+    let metroNextNoteTime = 0;
+    let metroVolume = 1.0;
+    let metroVisualQueue = [];
+    let metroRafId = null;
+    let metroMasterGain = null;
+    let metroCompressor = null;
+    let metroLastVisualResetTimer = null;
+
+    function getMetroAudioSink(ctx) {
+      if (!metroCompressor || metroCompressor.context !== ctx) {
+        metroCompressor = ctx.createDynamicsCompressor();
+        metroCompressor.threshold.setValueAtTime(-14, ctx.currentTime);
+        metroCompressor.knee.setValueAtTime(12, ctx.currentTime);
+        metroCompressor.ratio.setValueAtTime(6, ctx.currentTime);
+        metroCompressor.attack.setValueAtTime(0.001, ctx.currentTime);
+        metroCompressor.release.setValueAtTime(0.08, ctx.currentTime);
+        metroCompressor.connect(ctx.destination);
+
+        metroMasterGain = ctx.createGain();
+        metroMasterGain.gain.setValueAtTime(metroVolume * 1.6, ctx.currentTime);
+        metroMasterGain.connect(metroCompressor);
       }
-      let binary = '';
-      const bytes = new Uint8Array(buffer);
-      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-      return 'data:audio/wav;base64,' + btoa(binary);
+      return metroMasterGain;
     }
 
-    let metroAudioEl = null;
+    function scheduleMetronomeNote(beatIdx, time) {
+      const ctx = ensureAudioCtx();
+      if (!ctx) return;
+      const sink = getMetroAudioSink(ctx);
+      const isAccent = metroBeatsPerBar > 1 && beatIdx === 0;
 
-    function playMetronomeClick() {
-      let played = false;
-      try {
-        if (!metroAudioEl) {
-          metroAudioEl = new Audio(createClickWavDataUri());
-          metroAudioEl.volume = 1.0;
-        }
-        metroAudioEl.currentTime = 0;
-        const p = metroAudioEl.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(() => {});
-        }
-        played = true;
-      } catch (e) {}
+      // Primary crisp woodblock/click body
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const startFreq = isAccent ? 1560 : 1050;
+      const endFreq = isAccent ? 1120 : 750;
+      osc.frequency.setValueAtTime(startFreq, time);
+      osc.frequency.exponentialRampToValueAtTime(endFreq, time + 0.025);
 
-      if (!played) {
-        try {
-          const ctx = ensureAudioCtx();
-          if (ctx) {
-            const now = ctx.currentTime;
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(1200, now);
-            gain.gain.setValueAtTime(0.65, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.start(now);
-            osc.stop(now + 0.065);
-          }
-        } catch (e) {}
+      gain.gain.setValueAtTime(0.0001, time);
+      gain.gain.linearRampToValueAtTime(isAccent ? 1.0 : 0.82, time + 0.0015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
+
+      osc.connect(gain);
+      gain.connect(sink);
+      osc.start(time);
+      osc.stop(time + 0.05);
+
+      // Sharp percussive transient so click cuts clearly through device speakers
+      const ping = ctx.createOscillator();
+      const pingGain = ctx.createGain();
+      ping.type = 'sine';
+      ping.frequency.setValueAtTime(isAccent ? 3100 : 2200, time);
+      pingGain.gain.setValueAtTime(0.0001, time);
+      pingGain.gain.linearRampToValueAtTime(isAccent ? 0.55 : 0.42, time + 0.001);
+      pingGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.014);
+
+      ping.connect(pingGain);
+      pingGain.connect(sink);
+      ping.start(time);
+      ping.stop(time + 0.018);
+
+      metroVisualQueue.push({ beat: beatIdx, time });
+    }
+
+    function metroScheduler() {
+      const ctx = ensureAudioCtx();
+      if (!ctx || !metroRunning) return;
+      if (metroNextNoteTime < ctx.currentTime - 0.15) {
+        metroNextNoteTime = ctx.currentTime + 0.02;
       }
-
-      const pulse = document.getElementById('metro-pulse');
-      if (pulse) {
-        pulse.classList.add('scale-125', 'border-teal-400');
-        setTimeout(() => pulse.classList.remove('scale-125', 'border-teal-400'), 110);
+      const scheduleAheadSec = 0.12;
+      while (metroNextNoteTime < ctx.currentTime + scheduleAheadSec) {
+        scheduleMetronomeNote(metroCurrentBeat, metroNextNoteTime);
+        metroNextNoteTime += 60.0 / metroBpm;
+        metroCurrentBeat = (metroCurrentBeat + 1) % metroBeatsPerBar;
       }
+    }
+
+    function renderMetroBeatDots(activeBeat = -1) {
+      const container = document.getElementById('metro-beat-dots');
+      if (!container) return;
+      const dots = Array.from({ length: metroBeatsPerBar }, (_, idx) => {
+        const isActive = idx === activeBeat;
+        const isAccent = metroBeatsPerBar > 1 && idx === 0;
+        const colorClass = isActive
+          ? (isAccent ? 'bg-amber-400 scale-125 shadow-sm shadow-amber-400/50' : 'bg-teal-400 scale-125 shadow-sm shadow-teal-400/50')
+          : 'bg-slate-700 scale-100';
+        return `<span class="metro-dot w-3 h-3 rounded-full transition-all duration-75 ${colorClass}"></span>`;
+      }).join('');
+      container.innerHTML = dots;
+    }
+
+    function drawMetroVisuals() {
+      if (!metroRunning) return;
+      const ctx = ensureAudioCtx();
+      if (ctx) {
+        let latestBeat = null;
+        while (metroVisualQueue.length && metroVisualQueue[0].time <= ctx.currentTime + 0.008) {
+          latestBeat = metroVisualQueue.shift().beat;
+        }
+        if (latestBeat !== null) {
+          renderMetroBeatDots(latestBeat);
+          clearTimeout(metroLastVisualResetTimer);
+          const flashMs = Math.min(130, Math.round((60000 / metroBpm) * 0.45));
+          metroLastVisualResetTimer = setTimeout(() => {
+            if (metroRunning) renderMetroBeatDots(-1);
+          }, flashMs);
+        }
+      }
+      metroRafId = requestAnimationFrame(drawMetroVisuals);
+    }
+
+    function setMetronomeBeats(beats) {
+      metroBeatsPerBar = [1, 2, 4].includes(beats) ? beats : 1;
+      metroCurrentBeat = 0;
+      document.querySelectorAll('.metro-beats-btn').forEach(btn => {
+        const active = parseInt(btn.dataset.metroBeats, 10) === metroBeatsPerBar;
+        btn.classList.toggle('bg-teal-600', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('text-slate-300', !active);
+      });
+      renderMetroBeatDots(-1);
     }
 
     function setMetronomeBpm(bpm) {
-      metroBpm = Math.max(40, Math.min(100, bpm));
+      const parsed = Number.isFinite(bpm) ? bpm : 60;
+      metroBpm = Math.max(40, Math.min(218, parsed));
       document.getElementById('metro-bpm-display').textContent = metroBpm;
       document.getElementById('metro-slider').value = metroBpm;
       document.getElementById('putting-bpm-input').value = metroBpm;
-      if (metroInterval) {
-        clearInterval(metroInterval);
-        metroInterval = setInterval(playMetronomeClick, Math.round(60000 / metroBpm));
-      }
+      document.querySelectorAll('.metro-preset-btn').forEach(btn => {
+        const isMatch = parseInt(btn.dataset.metroPreset, 10) === metroBpm;
+        btn.classList.toggle('bg-slate-700', isMatch);
+        btn.classList.toggle('text-teal-300', isMatch);
+        btn.classList.toggle('bg-slate-800', !isMatch);
+        btn.classList.toggle('text-slate-200', !isMatch);
+      });
     }
 
-    function toggleMetronome() {
+    async function toggleMetronome() {
       const btn = document.getElementById('metro-toggle-btn');
-      if (metroInterval) {
+      const statusEl = document.getElementById('metro-status-label');
+      if (metroRunning) {
+        metroRunning = false;
         clearInterval(metroInterval);
         metroInterval = null;
-        btn.innerHTML = '<i data-lucide="play" class="w-4 h-4"></i><span>Start Metronome</span>';
-        btn.classList.remove('bg-rose-600', 'hover:bg-rose-500');
-        btn.classList.add('bg-teal-600', 'hover:bg-teal-500');
+        if (metroRafId) {
+          cancelAnimationFrame(metroRafId);
+          metroRafId = null;
+        }
+        clearTimeout(metroLastVisualResetTimer);
+        metroVisualQueue = [];
+        renderMetroBeatDots(-1);
+        btn.innerHTML = '<i data-lucide="play" class="w-6 h-6 fill-current ml-0.5"></i>';
+        btn.setAttribute('aria-label', 'Start Metronome');
+        btn.classList.remove('bg-rose-500', 'hover:bg-rose-400', 'text-white');
+        btn.classList.add('bg-teal-500', 'hover:bg-teal-400', 'text-slate-950');
+        if (statusEl) statusEl.textContent = 'Stopped';
       } else {
         const ctx = ensureAudioCtx();
-        if (ctx && ctx.state === 'suspended') {
-          ctx.resume().then(() => playMetronomeClick());
-        } else {
-          playMetronomeClick();
+        if (!ctx) {
+          showToast('Web Audio is not supported in this browser.');
+          return;
         }
-        metroInterval = setInterval(playMetronomeClick, Math.round(60000 / metroBpm));
-        btn.innerHTML = '<i data-lucide="square" class="w-4 h-4"></i><span>Stop Metronome</span>';
-        btn.classList.remove('bg-teal-600', 'hover:bg-teal-500');
-        btn.classList.add('bg-rose-600', 'hover:bg-rose-500');
+        if (ctx.state === 'suspended') {
+          try { await ctx.resume(); } catch (e) {}
+        }
+        getMetroAudioSink(ctx);
+        metroRunning = true;
+        metroCurrentBeat = 0;
+        metroVisualQueue = [];
+        metroNextNoteTime = ctx.currentTime + 0.025;
+        metroScheduler();
+        metroInterval = setInterval(metroScheduler, 25);
+        metroRafId = requestAnimationFrame(drawMetroVisuals);
+        btn.innerHTML = '<i data-lucide="square" class="w-5 h-5 fill-current"></i>';
+        btn.setAttribute('aria-label', 'Stop Metronome');
+        btn.classList.remove('bg-teal-500', 'hover:bg-teal-400', 'text-slate-950');
+        btn.classList.add('bg-rose-500', 'hover:bg-rose-400', 'text-white');
+        if (statusEl) statusEl.textContent = 'Playing';
       }
       if (window.lucide) lucide.createIcons();
     }
 
-    function renderPutting() {
+    function computePuttingStats() {
       const hist = state.puttingHistory || [];
       const loggedDates = new Set(hist.map(h => h.dateISO.slice(0, 10)));
-      const todayISO = new Date().toISOString().slice(0, 10);
+      const todayISO = getLocalYYYYMMDD();
 
+      let streak = 0;
+      const d = new Date();
+      if (!loggedDates.has(todayISO)) {
+        d.setDate(d.getDate() - 1);
+      }
+      while (loggedDates.has(getLocalYYYYMMDD(d))) {
+        streak++;
+        d.setDate(d.getDate() - 1);
+      }
+
+      const totalMins = hist.reduce((sum, item) => sum + (parseInt(item.mins, 10) || 0), 0);
+      return {
+        hist,
+        loggedDates,
+        loggedToday: loggedDates.has(todayISO),
+        streak,
+        totalSessions: hist.length,
+        totalMins
+      };
+    }
+
+    function render28DayGrid(containerId, loggedDates, activeClass) {
+      const grid = document.getElementById(containerId);
+      if (!grid) return;
+      const cells = [];
+      for (let i = 27; i >= 0; i--) {
+        const day = new Date();
+        day.setDate(day.getDate() - i);
+        const iso = getLocalYYYYMMDD(day);
+        const hit = loggedDates.has(iso);
+        const label = day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        cells.push(`
+          <div class="h-10 rounded-xl flex items-center justify-center text-[11px] font-medium border ${hit ? activeClass : 'bg-slate-50 text-slate-500 border-slate-200'}" title="${label}">
+            <span>${day.getDate()}</span>
+          </div>
+        `);
+      }
+      grid.innerHTML = cells.join('');
+    }
+
+    function renderPuttingHistoryList(containerId, hist) {
+      const list = document.getElementById(containerId);
+      if (!list) return;
+      if (hist.length === 0) {
+        list.innerHTML = `<p class="text-xs text-slate-500 py-2">No putting sessions logged yet. Set your metronome to 60 BPM and log your practice on the Putting tab.</p>`;
+        return;
+      }
+      list.innerHTML = hist.map(item => {
+        const dt = new Date(item.dateISO).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        return `
+          <div class="border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-bold text-slate-900">${dt}</span>
+                <span class="text-xs px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 font-semibold">${item.mins} min @ ${item.bpm} BPM</span>
+              </div>
+              ${item.note ? `<p class="text-xs text-slate-600 mt-0.5">${item.note}</p>` : ''}
+            </div>
+            <button data-action="delete-putting" data-id="${item.id}" class="text-xs text-slate-400 hover:text-rose-600">Delete</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderPutting() {
+      const putting = computePuttingStats();
       const badge = document.getElementById('putting-today-badge');
-      if (loggedDates.has(todayISO)) {
+      if (putting.loggedToday) {
         badge.textContent = 'Logged today';
         badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800';
       } else {
@@ -1774,63 +2120,28 @@
         badge.className = 'text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600';
       }
 
-      // Compute daily putting streak
-      let streak = 0;
-      const d = new Date();
-      if (!loggedDates.has(todayISO)) {
-        d.setDate(d.getDate() - 1);
-      }
-      while (loggedDates.has(d.toISOString().slice(0, 10))) {
-        streak++;
-        d.setDate(d.getDate() - 1);
-      }
-      document.getElementById('putting-streak').textContent = streak;
-      document.getElementById('putting-total').textContent = hist.length;
-
-      // 28-Day Putting Grid
-      const grid = document.getElementById('putting-grid');
-      const cells = [];
-      for (let i = 27; i >= 0; i--) {
-        const day = new Date();
-        day.setDate(day.getDate() - i);
-        const iso = day.toISOString().slice(0, 10);
-        const hit = loggedDates.has(iso);
-        const label = day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-        cells.push(`
-          <div class="h-10 rounded-xl flex items-center justify-center text-[11px] font-medium border ${hit ? 'bg-emerald-600 text-white border-emerald-700' : 'bg-slate-50 text-slate-500 border-slate-200'}" title="${label}">
-            <span>${day.getDate()}</span>
-          </div>
-        `);
-      }
-      grid.innerHTML = cells.join('');
-
-      const list = document.getElementById('putting-history-list');
-      if (hist.length === 0) {
-        list.innerHTML = `<p class="text-xs text-slate-500 py-2">No putting sessions logged yet. Set your metronome to 60 BPM and log today's practice above.</p>`;
-      } else {
-        list.innerHTML = hist.map(item => {
-          const dt = new Date(item.dateISO).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-          return `
-            <div class="border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-bold text-slate-900">${dt}</span>
-                  <span class="text-xs px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 font-semibold">${item.mins} min @ ${item.bpm} BPM</span>
-                </div>
-                ${item.note ? `<p class="text-xs text-slate-600 mt-0.5">${item.note}</p>` : ''}
-              </div>
-              <button data-action="delete-putting" data-id="${item.id}" class="text-xs text-slate-400 hover:text-rose-600">Delete</button>
-            </div>
-          `;
-        }).join('');
-      }
+      document.getElementById('putting-streak').textContent = putting.streak;
+      document.getElementById('putting-total').textContent = putting.totalSessions;
+      render28DayGrid('putting-grid', putting.loggedDates, 'bg-emerald-600 text-white border-emerald-700');
+      renderPuttingHistoryList('putting-history-list', putting.hist);
     }
 
     document.getElementById('metro-toggle-btn').addEventListener('click', toggleMetronome);
-    document.getElementById('metro-bpm-down').addEventListener('click', () => setMetronomeBpm(metroBpm - 2));
-    document.getElementById('metro-bpm-up').addEventListener('click', () => setMetronomeBpm(metroBpm + 2));
-    document.getElementById('metro-bpm-60').addEventListener('click', () => setMetronomeBpm(60));
+    document.getElementById('metro-bpm-down').addEventListener('click', () => setMetronomeBpm(metroBpm - 1));
+    document.getElementById('metro-bpm-up').addEventListener('click', () => setMetronomeBpm(metroBpm + 1));
+    document.querySelectorAll('.metro-preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => setMetronomeBpm(parseInt(btn.dataset.metroPreset, 10)));
+    });
+    document.querySelectorAll('.metro-beats-btn').forEach(btn => {
+      btn.addEventListener('click', () => setMetronomeBeats(parseInt(btn.dataset.metroBeats, 10)));
+    });
     document.getElementById('metro-slider').addEventListener('input', e => setMetronomeBpm(parseInt(e.target.value, 10)));
+    document.getElementById('metro-volume-slider').addEventListener('input', e => {
+      metroVolume = Math.max(0, Math.min(1, parseInt(e.target.value, 10) / 100));
+      if (metroMasterGain && sharedAudioCtx) {
+        metroMasterGain.gain.setValueAtTime(metroVolume * 1.6, sharedAudioCtx.currentTime);
+      }
+    });
 
     document.getElementById('putting-form').addEventListener('submit', e => {
       e.preventDefault();
@@ -1851,18 +2162,24 @@
       document.getElementById('putting-note').value = '';
       saveState();
       renderPutting();
+      if (state.activeTab === 'progress') renderProgress();
       showToast(`Logged ${mins} min putting @ ${bpm} BPM!`);
     });
 
-    document.getElementById('putting-history-list').addEventListener('click', e => {
+    function handlePuttingDeleteClick(e) {
       const btn = e.target.closest('[data-action="delete-putting"]');
       if (!btn) return;
       const id = btn.dataset.id;
       state.puttingHistory = (state.puttingHistory || []).filter(p => p.id !== id);
       saveState();
       renderPutting();
+      if (state.activeTab === 'progress') renderProgress();
       showToast('Putting session removed');
-    });
+    }
+
+    document.getElementById('putting-history-list').addEventListener('click', handlePuttingDeleteClick);
+    document.getElementById('progress-putting-history-list').addEventListener('click', handlePuttingDeleteClick);
+    document.getElementById('progress-open-putting-btn').addEventListener('click', () => switchTab('putting'));
 
     // Cloud Sync (Firebase Auth + Firestore REST API)
     const SYNC_CFG_KEY = 'dentist_golf_firebase_cfg_v1';
@@ -1986,6 +2303,7 @@
         if (doc.fields && doc.fields.stateJson && doc.fields.stateJson.stringValue) {
           const parsed = JSON.parse(doc.fields.stateJson.stringValue);
           state = { ...state, ...parsed };
+          normalizeExercises(state.exercises);
           saveState(true);
           renderStats();
           renderExercises();
@@ -2118,6 +2436,7 @@
       initFirebaseSync();
       renderStats();
       renderExercises();
+      switchTab('progress');
       updateTimerUI();
       if (window.lucide) lucide.createIcons();
     });
