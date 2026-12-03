@@ -663,7 +663,7 @@
         <div class="text-xs font-bold text-slate-700">1. Firebase Project Connection</div>
         <div>
           <label class="block text-[11px] font-semibold text-slate-600 mb-1">Project ID</label>
-          <input id="sync-project-input" type="text" placeholder="my-workout-bot-12345" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white" />
+          <input id="sync-project-input" type="text" placeholder="fairway-and-chairside-fitness" class="w-full text-xs border border-slate-300 rounded-lg px-2.5 py-2 bg-white" />
         </div>
         <div>
           <label class="block text-[11px] font-semibold text-slate-600 mb-1">Web API Key</label>
@@ -675,6 +675,20 @@
       <!-- Auth Section -->
       <div id="sync-auth-logged-out" class="space-y-2.5">
         <div class="text-xs font-bold text-slate-700">2. Sign In or Create Account</div>
+        <button id="sync-google-btn" type="button" class="w-full py-2.5 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center justify-center gap-2 transition-colors">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z"/>
+            <path fill="#FBBC05" d="M5.28 14.29a7.2 7.2 0 0 1 0-4.58v-3.1H1.28a12 12 0 0 0 0 10.78l4-3.1z"/>
+            <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.43-3.43C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1C6.23 6.87 8.88 4.76 12 4.76z"/>
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+        <div class="relative flex items-center py-0.5">
+          <div class="flex-grow border-t border-slate-200"></div>
+          <span class="mx-2 text-[10px] uppercase tracking-wider text-slate-400 font-semibold">or email</span>
+          <div class="flex-grow border-t border-slate-200"></div>
+        </div>
         <input id="sync-email-input" type="email" placeholder="Email address" class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2" />
         <input id="sync-pass-input" type="password" placeholder="Password (6+ chars)" class="w-full text-xs border border-slate-300 rounded-lg px-3 py-2" />
         <div class="grid grid-cols-2 gap-2">
@@ -2625,8 +2639,15 @@
     // Cloud Sync (Firebase Auth + Firestore REST API)
     const SYNC_CFG_KEY = 'dentist_golf_firebase_cfg_v1';
     const SYNC_AUTH_KEY = 'dentist_golf_firebase_auth_v1';
+    const SYNC_GOOGLE_REDIRECT_KEY = 'dentist_golf_google_redirect_v1';
+    const DEFAULT_FIREBASE_PROJECT_ID = 'fairway-and-chairside-fitness';
+    const FIREBASE_SDK_BASE = 'https://www.gstatic.com/firebasejs/11.3.1';
     let firebaseCfg = null;
-    let firebaseAuth = null; // { uid, email, idToken, refreshToken, expiresAt }
+    let firebaseAuth = null; // { uid, email, idToken, refreshToken, expiresAt, provider }
+    let firebaseSdk = null;
+    let firebaseSdkApp = null;
+    let firebaseSdkAuth = null;
+    let firebaseSdkConfigKey = '';
     let cloudPushTimer = null;
 
     function getSyncConfig() {
@@ -2686,10 +2707,90 @@
       }
     }
 
+    function syncConfigFromInputsIfNeeded() {
+      if (firebaseCfg && firebaseCfg.projectId && firebaseCfg.apiKey) return true;
+      const projectId = (document.getElementById('sync-project-input')?.value || '').trim();
+      const apiKey = (document.getElementById('sync-key-input')?.value || '').trim();
+      if (projectId && apiKey) {
+        firebaseCfg = { projectId, apiKey };
+        try {
+          localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(firebaseCfg));
+        } catch (e) {}
+        updateSyncUI();
+        return true;
+      }
+      return false;
+    }
+
+    async function ensureFirebaseWebAuth() {
+      if (!syncConfigFromInputsIfNeeded()) {
+        throw new Error('Save your Firebase Project ID and Web API Key first.');
+      }
+      const cfgKey = `${firebaseCfg.projectId}:${firebaseCfg.apiKey}`;
+      if (firebaseSdk && firebaseSdkAuth && firebaseSdkConfigKey === cfgKey) {
+        return { authMod: firebaseSdk.authMod, auth: firebaseSdkAuth };
+      }
+      if (!firebaseSdk) {
+        const [appMod, authMod] = await Promise.all([
+          import(`${FIREBASE_SDK_BASE}/firebase-app.js`),
+          import(`${FIREBASE_SDK_BASE}/firebase-auth.js`)
+        ]);
+        firebaseSdk = { appMod, authMod };
+      }
+      const appName = `chairside_sync_${firebaseCfg.projectId}_${firebaseCfg.apiKey.slice(-6)}`;
+      const existing = firebaseSdk.appMod.getApps().find(a => a.name === appName);
+      firebaseSdkApp = existing || firebaseSdk.appMod.initializeApp({
+        apiKey: firebaseCfg.apiKey,
+        authDomain: `${firebaseCfg.projectId}.firebaseapp.com`,
+        projectId: firebaseCfg.projectId
+      }, appName);
+      firebaseSdkAuth = firebaseSdk.authMod.getAuth(firebaseSdkApp);
+      firebaseSdkConfigKey = cfgKey;
+      return { authMod: firebaseSdk.authMod, auth: firebaseSdkAuth };
+    }
+
+    async function applySdkAuthUser(user) {
+      const tokenResult = await user.getIdTokenResult();
+      const expiresAt = tokenResult.expirationTime
+        ? new Date(tokenResult.expirationTime).getTime()
+        : (Date.now() + 3600 * 1000);
+      saveAuth({
+        uid: user.uid,
+        email: user.email || user.displayName || 'Google Account',
+        idToken: tokenResult.token,
+        refreshToken: user.refreshToken || '',
+        expiresAt,
+        provider: 'google'
+      });
+      updateSyncUI();
+      await pullFromCloud();
+    }
+
+    function formatGoogleAuthError(err) {
+      const code = err?.code || '';
+      if (code.includes('popup-closed-by-user')) return 'Google sign-in popup was closed before finishing.';
+      if (code.includes('unauthorized-domain')) return 'Add this domain to Firebase Console → Authentication → Settings → Authorized domains.';
+      if (code.includes('operation-not-allowed')) return 'Enable Google Sign-In in Firebase Console → Authentication → Sign-in method.';
+      if (code.includes('invalid-api-key')) return 'Invalid Firebase Web API Key. Check Project Settings in Firebase Console.';
+      return err?.message || 'Google sign-in failed. Please try again.';
+    }
+
     async function ensureValidIdToken() {
       if (!firebaseCfg || !firebaseAuth) return null;
       if (Date.now() < (firebaseAuth.expiresAt || 0) - 60000) {
         return firebaseAuth.idToken;
+      }
+      if (firebaseSdkAuth && firebaseSdkAuth.currentUser && firebaseSdkAuth.currentUser.uid === firebaseAuth.uid) {
+        try {
+          const tokenResult = await firebaseSdkAuth.currentUser.getIdTokenResult(true);
+          saveAuth({
+            ...firebaseAuth,
+            idToken: tokenResult.token,
+            refreshToken: firebaseSdkAuth.currentUser.refreshToken || firebaseAuth.refreshToken,
+            expiresAt: tokenResult.expirationTime ? new Date(tokenResult.expirationTime).getTime() : (Date.now() + 3600 * 1000)
+          });
+          return firebaseAuth.idToken;
+        } catch (e) {}
       }
       if (!firebaseAuth.refreshToken) return null;
       try {
@@ -2714,12 +2815,39 @@
 
     async function initFirebaseSync() {
       firebaseCfg = getSyncConfig();
+      const projInput = document.getElementById('sync-project-input');
+      const keyInput = document.getElementById('sync-key-input');
       if (firebaseCfg && firebaseCfg.projectId && firebaseCfg.apiKey) {
-        document.getElementById('sync-project-input').value = firebaseCfg.projectId;
-        document.getElementById('sync-key-input').value = firebaseCfg.apiKey;
+        projInput.value = firebaseCfg.projectId;
+        keyInput.value = firebaseCfg.apiKey;
+      } else if (!projInput.value.trim()) {
+        projInput.value = DEFAULT_FIREBASE_PROJECT_ID;
       }
       firebaseAuth = getSavedAuth();
       updateSyncUI();
+
+      // Complete mobile Google redirect sign-in if returning from Google OAuth
+      let pendingRedirect = false;
+      try {
+        pendingRedirect = sessionStorage.getItem(SYNC_GOOGLE_REDIRECT_KEY) === '1';
+        if (pendingRedirect) sessionStorage.removeItem(SYNC_GOOGLE_REDIRECT_KEY);
+      } catch (e) {}
+
+      if (pendingRedirect && firebaseCfg && firebaseCfg.projectId && firebaseCfg.apiKey) {
+        try {
+          const { authMod, auth } = await ensureFirebaseWebAuth();
+          const result = await authMod.getRedirectResult(auth);
+          if (result && result.user) {
+            await applySdkAuthUser(result.user);
+            showSyncFeedback('Signed in with Google and synced!');
+            showToast('Signed in with Google!');
+            return;
+          }
+        } catch (err) {
+          showSyncFeedback(formatGoogleAuthError(err), true);
+        }
+      }
+
       if (firebaseCfg && firebaseAuth) {
         await pullFromCloud();
       }
@@ -2799,8 +2927,43 @@
       }, 800);
     }
 
+    async function handleGoogleSignIn() {
+      if (!syncConfigFromInputsIfNeeded()) {
+        showSyncFeedback('Enter your Firebase Project ID and Web API Key above first.', true);
+        return;
+      }
+      const btn = document.getElementById('sync-google-btn');
+      const prevDisabled = btn ? btn.disabled : false;
+      if (btn) btn.disabled = true;
+      try {
+        const { authMod, auth } = await ensureFirebaseWebAuth();
+        const provider = new authMod.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        try {
+          const cred = await authMod.signInWithPopup(auth, provider);
+          await applySdkAuthUser(cred.user);
+          showSyncFeedback('Signed in with Google and synced!');
+          showToast('Signed in with Google!');
+        } catch (err) {
+          if (
+            err?.code === 'auth/popup-blocked' ||
+            err?.code === 'auth/operation-not-supported-in-this-environment'
+          ) {
+            try { sessionStorage.setItem(SYNC_GOOGLE_REDIRECT_KEY, '1'); } catch (e) {}
+            await authMod.signInWithRedirect(auth, provider);
+            return;
+          }
+          throw err;
+        }
+      } catch (err) {
+        showSyncFeedback(formatGoogleAuthError(err), true);
+      } finally {
+        if (btn) btn.disabled = prevDisabled;
+      }
+    }
+
     async function handleFirebaseAuth(mode) {
-      if (!firebaseCfg || !firebaseCfg.projectId || !firebaseCfg.apiKey) {
+      if (!syncConfigFromInputsIfNeeded()) {
         showSyncFeedback('Save your Firebase Project ID and Web API Key first.', true);
         return;
       }
@@ -2861,10 +3024,14 @@
       showSyncFeedback('Connection saved! Now sign in or create an account below.');
     });
 
+    document.getElementById('sync-google-btn').addEventListener('click', handleGoogleSignIn);
     document.getElementById('sync-signin-btn').addEventListener('click', () => handleFirebaseAuth('signin'));
     document.getElementById('sync-signup-btn').addEventListener('click', () => handleFirebaseAuth('signup'));
 
-    document.getElementById('sync-signout-btn').addEventListener('click', () => {
+    document.getElementById('sync-signout-btn').addEventListener('click', async () => {
+      if (firebaseSdk && firebaseSdkAuth) {
+        try { await firebaseSdk.authMod.signOut(firebaseSdkAuth); } catch (e) {}
+      }
       saveAuth(null);
       updateSyncUI();
       showSyncFeedback('Signed out. Local data remains on this device.');
