@@ -106,7 +106,7 @@
   </header>
 
   <main class="max-w-5xl mx-auto px-4 py-5 space-y-5">
-    <!-- Weekly Summary Banner (timer hidden on Progress tab) -->
+    <!-- Weekly Summary Banner (timer hidden on Progress and Putting tabs) -->
     <section class="space-y-2">
       <div id="summary-banner-header" class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
@@ -1816,7 +1816,7 @@
       const banner = document.getElementById('summary-banner');
       const timerCard = document.getElementById('quick-timer-card');
       if (banner && timerCard) {
-        const hideTimer = tab === 'progress';
+        const hideTimer = tab === 'progress' || tab === 'putting';
         timerCard.classList.toggle('hidden', hideTimer);
         banner.classList.toggle('grid-cols-1', hideTimer);
         banner.classList.toggle('sm:grid-cols-3', hideTimer);
