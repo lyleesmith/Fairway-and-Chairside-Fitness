@@ -2786,10 +2786,6 @@
     }
 
     function resolveFirebaseAuthDomain(projectId) {
-      const host = (window.location && window.location.hostname) || '';
-      if (host && (host.endsWith('.web.app') || host.endsWith('.firebaseapp.com'))) {
-        return host;
-      }
       return `${projectId}.firebaseapp.com`;
     }
 
