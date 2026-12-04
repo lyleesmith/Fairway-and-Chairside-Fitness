@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#14b8a6"/>
+      <stop offset="50%" stop-color="#0f766e"/>
+      <stop offset="100%" stop-color="#042f2e"/>
+    </linearGradient>
+    <linearGradient id="fairway" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34d399"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </linearGradient>
+  </defs>
+  <!-- Rounded app badge -->
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Subtle inner border -->
+  <rect x="18" y="18" width="476" height="476" rx="96" fill="none" stroke="#ffffff" stroke-opacity="0.16" stroke-width="6"/>
+  <!-- Fairway arc along bottom -->
+  <path d="M 64 388 Q 256 312 448 388 L 448 416 Q 256 352 64 416 Z" fill="url(#fairway)" opacity="0.9"/>
+  <!-- Bold white dumbbell (fitness) -->
+  <!-- Left outer & inner plates -->
+  <rect x="78" y="184" width="46" height="128" rx="18" fill="#ffffff"/>
+  <rect x="134" y="156" width="48" height="184" rx="20" fill="#ffffff"/>
+  <!-- Center bar -->
+  <rect x="180" y="226" width="152" height="44" rx="14" fill="#e2e8f0"/>
+  <!-- Right inner & outer plates -->
+  <rect x="330" y="156" width="48" height="184" rx="20" fill="#ffffff"/>
+  <rect x="388" y="184" width="46" height="128" rx="18" fill="#ffffff"/>
+  <!-- Gold golf ball accent above center -->
+  <circle cx="256" cy="128" r="34" fill="url(#gold)"/>
+  <circle cx="246" cy="118" r="7" fill="#ffffff" opacity="0.65"/>
+</svg>
