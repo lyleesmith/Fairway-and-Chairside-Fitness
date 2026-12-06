@@ -1116,8 +1116,258 @@
 
     let sharedAudioCtx = null;
     let audioCtxPrimed = false;
+    let iosKeepAliveAudio = null;
+    let alarmAudioEl = null;
+    let alarmAudioUnlocked = false;
+    let metroFallbackPool = null; // { accent: [Audio, Audio], normal: [Audio, Audio], idxA: 0, idxN: 0 }
+    let wavUrlCache = null;
 
-    function ensureAudioCtx() {
+    function encodeMonoWavUrl(samples, sampleRate = 22050) {
+      const numSamples = samples.length;
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+      const writeStr = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true); // PCM chunk size
+      view.setUint16(20, 1, true); // PCM format
+      view.setUint16(22, 1, true); // mono
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true); // byte rate
+      view.setUint16(32, 2, true); // block align
+      view.setUint16(34, 16, true); // bits per sample
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples * 2, true);
+      for (let i = 0; i < numSamples; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      }
+      try {
+        if (typeof Blob !== 'undefined' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function getWavUrls() {
+      if (wavUrlCache) return wavUrlCache;
+      const sr = 22050;
+
+      // 1. Silent 0.5s keep-alive WAV (forces iOS AVAudioSession to Playback so Silent Switch doesn't mute Web Audio)
+      const silentSamples = new Float32Array(4000); // 0.5s @ 8000 Hz
+      const silentUrl = encodeMonoWavUrl(silentSamples, 8000);
+
+      // 2. Loud 1.05s iPhone Radar-inspired 4-pulse alarm WAV (loops seamlessly)
+      const alarmLen = Math.round(sr * 1.05);
+      const alarmSamples = new Float32Array(alarmLen);
+      const pulses = [
+        { offset: 0.00, f1: 1760, f2: 2637, f3: 3520, dur: 0.12 },
+        { offset: 0.15, f1: 1760, f2: 2637, f3: 3520, dur: 0.12 },
+        { offset: 0.30, f1: 2093, f2: 3136, f3: 4186, dur: 0.12 },
+        { offset: 0.45, f1: 2093, f2: 3136, f3: 4186, dur: 0.22 }
+      ];
+      pulses.forEach(p => {
+        const startIdx = Math.floor(p.offset * sr);
+        const durSamples = Math.floor(p.dur * sr);
+        for (let i = 0; i < durSamples && (startIdx + i) < alarmLen; i++) {
+          const t = i / sr;
+          const env = t < 0.005 ? (t / 0.005) : (t < p.dur * 0.65 ? 1.0 : Math.pow(Math.max(0, 1 - (t - p.dur * 0.65) / (p.dur * 0.35)), 1.6));
+          const triPhase = (t * p.f1) % 1;
+          const tri = 4 * Math.abs(triPhase - 0.5) - 1;
+          const sine = Math.sin(2 * Math.PI * p.f2 * t);
+          const sqEnv = t < 0.032 ? Math.exp(-t / 0.008) : 0;
+          const sq = (Math.sin(2 * Math.PI * p.f3 * t) >= 0 ? 1 : -1) * sqEnv;
+          const raw = (tri * 0.72 + sine * 0.52) * env + sq * 0.24;
+          alarmSamples[startIdx + i] = Math.tanh(raw * 1.65);
+        }
+      });
+      const alarmUrl = encodeMonoWavUrl(alarmSamples, sr);
+
+      // 3. Crisp woodblock metronome click WAVs (fallback if mobile AudioContext is blocked)
+      const makeClick = (isAccent) => {
+        const dur = 0.055;
+        const len = Math.floor(sr * dur);
+        const arr = new Float32Array(len);
+        const fStart = isAccent ? 1560 : 1050;
+        const fEnd = isAccent ? 1120 : 750;
+        const pingF = isAccent ? 3100 : 2200;
+        let phase = 0;
+        for (let i = 0; i < len; i++) {
+          const t = i / sr;
+          const frac = Math.min(1, t / 0.025);
+          const freq = fStart * Math.pow(fEnd / fStart, frac);
+          phase += freq / sr;
+          const tri = 4 * Math.abs((phase % 1) - 0.5) - 1;
+          const env = t < 0.0015 ? (t / 0.0015) : Math.exp(-(t - 0.0015) / 0.0095);
+          const pingEnv = t < 0.001 ? (t / 0.001) : Math.exp(-(t - 0.001) / 0.003);
+          const ping = Math.sin(2 * Math.PI * pingF * t) * pingEnv * (isAccent ? 0.55 : 0.42);
+          arr[i] = Math.tanh((tri * (isAccent ? 0.95 : 0.8) * env + ping) * 1.4);
+        }
+        return encodeMonoWavUrl(arr, sr);
+      };
+
+      wavUrlCache = {
+        silentUrl,
+        alarmUrl,
+        metroAccentUrl: makeClick(true),
+        metroNormalUrl: makeClick(false)
+      };
+      return wavUrlCache;
+    }
+
+    function createInlineAudio(src, loop = false) {
+      if (typeof Audio === 'undefined' || !src) return null;
+      try {
+        const el = new Audio(src);
+        el.loop = loop;
+        el.preload = 'auto';
+        el.playsInline = true;
+        el.setAttribute('playsinline', '');
+        el.setAttribute('webkit-playsinline', '');
+        return el;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function setPlaybackAudioSession() {
+      try {
+        if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+          navigator.audioSession.type = 'playback';
+        }
+      } catch (e) {}
+    }
+
+    function startIosPlaybackKeepAlive() {
+      setPlaybackAudioSession();
+      try {
+        const { silentUrl } = getWavUrls();
+        if (!iosKeepAliveAudio && silentUrl) {
+          iosKeepAliveAudio = createInlineAudio(silentUrl, true);
+        }
+        if (iosKeepAliveAudio) {
+          // Must remain unmuted (playing zero PCM samples) so iOS switches audio session from Ambient to Playback
+          iosKeepAliveAudio.muted = false;
+          iosKeepAliveAudio.volume = 1.0;
+          if (iosKeepAliveAudio.paused) {
+            const p = iosKeepAliveAudio.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          }
+        }
+      } catch (e) {}
+    }
+
+    function stopIosPlaybackKeepAliveIfIdle() {
+      if (metroRunning || timerInterval || timerAlarmActive) return;
+      try {
+        if (iosKeepAliveAudio && !iosKeepAliveAudio.paused) {
+          iosKeepAliveAudio.pause();
+        }
+      } catch (e) {}
+    }
+
+    function ensureAlarmAudioEl() {
+      if (!alarmAudioEl) {
+        const { alarmUrl } = getWavUrls();
+        alarmAudioEl = createInlineAudio(alarmUrl, true);
+      }
+      return alarmAudioEl;
+    }
+
+    function primeAlarmAudioOnGesture() {
+      const el = ensureAlarmAudioEl();
+      if (!el || alarmAudioUnlocked || timerAlarmActive) return;
+      try {
+        el.muted = true;
+        el.loop = false;
+        const p = el.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (!timerAlarmActive) {
+              el.pause();
+              try { el.currentTime = 0; } catch (e) {}
+            }
+            el.muted = false;
+            alarmAudioUnlocked = true;
+          }).catch(() => {
+            el.muted = false;
+          });
+        } else {
+          if (!timerAlarmActive) {
+            el.pause();
+            try { el.currentTime = 0; } catch (e) {}
+          }
+          el.muted = false;
+          alarmAudioUnlocked = true;
+        }
+      } catch (e) {
+        try { el.muted = false; } catch (err) {}
+      }
+    }
+
+    function ensureMetroFallbackPool() {
+      if (metroFallbackPool) return metroFallbackPool;
+      const { metroAccentUrl, metroNormalUrl } = getWavUrls();
+      metroFallbackPool = {
+        accent: [createInlineAudio(metroAccentUrl, false), createInlineAudio(metroAccentUrl, false)].filter(Boolean),
+        normal: [createInlineAudio(metroNormalUrl, false), createInlineAudio(metroNormalUrl, false)].filter(Boolean),
+        idxA: 0,
+        idxN: 0,
+        unlocked: false
+      };
+      return metroFallbackPool;
+    }
+
+    function primeMetroFallbackOnGesture() {
+      const pool = ensureMetroFallbackPool();
+      if (!pool || pool.unlocked) return;
+      pool.unlocked = true;
+      [...pool.accent, ...pool.normal].forEach(el => {
+        try {
+          el.muted = true;
+          const p = el.play();
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              el.pause();
+              try { el.currentTime = 0; } catch (e) {}
+              el.muted = false;
+            }).catch(() => {
+              el.muted = false;
+            });
+          } else {
+            el.pause();
+            try { el.currentTime = 0; } catch (e) {}
+            el.muted = false;
+          }
+        } catch (e) {
+          try { el.muted = false; } catch (err) {}
+        }
+      });
+    }
+
+    function playMetroFallbackClick(isAccent) {
+      const pool = ensureMetroFallbackPool();
+      const list = isAccent ? pool.accent : pool.normal;
+      if (!list || list.length === 0) return;
+      const idxKey = isAccent ? 'idxA' : 'idxN';
+      const el = list[pool[idxKey] % list.length];
+      pool[idxKey] = (pool[idxKey] + 1) % list.length;
+      try {
+        el.muted = false;
+        el.volume = Math.max(0.05, Math.min(1, metroVolume));
+        el.currentTime = 0;
+        const p = el.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (e) {}
+    }
+
+    function ensureAudioCtx({ fromGesture = false } = {}) {
+      setPlaybackAudioSession();
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
@@ -1125,23 +1375,41 @@
           sharedAudioCtx = new AudioCtx();
           audioCtxPrimed = false;
         }
-        if (sharedAudioCtx.state === 'suspended') {
-          sharedAudioCtx.resume().catch(() => {});
+        // Handle BOTH 'suspended' and iOS-specific 'interrupted' states
+        if (sharedAudioCtx.state !== 'running') {
+          const resumePromise = sharedAudioCtx.resume();
+          if (resumePromise && typeof resumePromise.catch === 'function') {
+            resumePromise.catch(() => {});
+          }
         }
-        // Prime Web Audio on user gesture so iOS Safari allows later alarm playback
-        if (!audioCtxPrimed && sharedAudioCtx) {
-          const silentBuf = sharedAudioCtx.createBuffer(1, 1, 22050);
-          const src = sharedAudioCtx.createBufferSource();
-          src.buffer = silentBuf;
-          src.connect(sharedAudioCtx.destination);
-          src.start(0);
-          audioCtxPrimed = true;
+        // Prime Web Audio on user gesture so iOS Safari unlocks output
+        if ((!audioCtxPrimed || fromGesture) && sharedAudioCtx) {
+          try {
+            const silentBuf = sharedAudioCtx.createBuffer(1, 1, 22050);
+            const src = sharedAudioCtx.createBufferSource();
+            src.buffer = silentBuf;
+            src.connect(sharedAudioCtx.destination);
+            src.start(0);
+            audioCtxPrimed = true;
+          } catch (e) {}
         }
         return sharedAudioCtx;
       } catch (e) {
         return null;
       }
     }
+
+    // Unlock iOS Web Audio on first user touch/click anywhere in the app
+    function handleFirstMobileAudioGesture() {
+      setPlaybackAudioSession();
+      ensureAudioCtx({ fromGesture: true });
+      if (sharedAudioCtx && sharedAudioCtx.state === 'running') {
+        document.removeEventListener('touchstart', handleFirstMobileAudioGesture, true);
+        document.removeEventListener('pointerdown', handleFirstMobileAudioGesture, true);
+      }
+    }
+    document.addEventListener('touchstart', handleFirstMobileAudioGesture, true);
+    document.addEventListener('pointerdown', handleFirstMobileAudioGesture, true);
 
     function getAlarmCompressor(ctx) {
       if (!timerAlarmCompressor || timerAlarmCompressor.context !== ctx) {
@@ -1220,6 +1488,13 @@
         clearTimeout(timerAlarmAutoStopTimeout);
         timerAlarmAutoStopTimeout = null;
       }
+      if (alarmAudioEl) {
+        try {
+          alarmAudioEl.pause();
+          alarmAudioEl.loop = false;
+          alarmAudioEl.currentTime = 0;
+        } catch (e) {}
+      }
       if (timerAlarmSessionGain && sharedAudioCtx) {
         const gainToFade = timerAlarmSessionGain;
         timerAlarmSessionGain = null;
@@ -1237,6 +1512,7 @@
         try { navigator.vibrate(0); } catch (e) {}
       }
       timerAlarmActive = false;
+      stopIosPlaybackKeepAliveIfIdle();
       if (shouldUpdateUI) {
         if (timerSeconds <= 0) timerSeconds = timerPreset;
         updateTimerUI();
@@ -1246,29 +1522,73 @@
     function startTimerAlarm() {
       stopTimerAlarm(false);
       timerAlarmActive = true;
+      setPlaybackAudioSession();
 
-      const triggerBurst = () => {
-        if (!timerAlarmActive) return;
-        if (!timerMuted) {
-          try {
-            const ctx = ensureAudioCtx();
-            if (ctx) {
-              if (!timerAlarmSessionGain || timerAlarmSessionGain.context !== ctx) {
-                timerAlarmSessionGain = ctx.createGain();
-                timerAlarmSessionGain.gain.setValueAtTime(2.0, ctx.currentTime);
-                timerAlarmSessionGain.connect(getAlarmCompressor(ctx));
+      let htmlAlarmPlaying = false;
+      const startWebAudioAlarmLoop = () => {
+        if (!timerAlarmActive || timerAlarmInterval) return;
+        const triggerBurst = () => {
+          if (!timerAlarmActive || htmlAlarmPlaying) return;
+          if (!timerMuted) {
+            try {
+              const ctx = ensureAudioCtx();
+              if (ctx) {
+                if (!timerAlarmSessionGain || timerAlarmSessionGain.context !== ctx) {
+                  timerAlarmSessionGain = ctx.createGain();
+                  timerAlarmSessionGain.gain.setValueAtTime(2.0, ctx.currentTime);
+                  timerAlarmSessionGain.connect(getAlarmCompressor(ctx));
+                }
+                playIphoneAlarmBurst(ctx, timerAlarmSessionGain);
               }
-              playIphoneAlarmBurst(ctx, timerAlarmSessionGain);
-            }
-          } catch (e) {}
-        }
-        if (navigator.vibrate) {
-          try { navigator.vibrate([250, 120, 250, 120, 350]); } catch (e) {}
-        }
+            } catch (e) {}
+          }
+          if (navigator.vibrate) {
+            try { navigator.vibrate([250, 120, 250, 120, 350]); } catch (e) {}
+          }
+        };
+        triggerBurst();
+        timerAlarmInterval = setInterval(triggerBurst, 1050);
       };
 
-      triggerBurst();
-      timerAlarmInterval = setInterval(triggerBurst, 1050);
+      if (!timerMuted) {
+        // Primary: pre-unlocked HTML5 <audio> PCM WAV loop (plays loud on iPhone even with Silent Switch ON!)
+        const el = ensureAlarmAudioEl();
+        if (el) {
+          try {
+            el.muted = false;
+            el.volume = 1.0;
+            el.loop = true;
+            try { el.currentTime = 0; } catch (e) {}
+            const playPromise = el.play();
+            if (playPromise && typeof playPromise.then === 'function') {
+              playPromise.then(() => {
+                if (!timerAlarmActive) {
+                  el.pause();
+                  return;
+                }
+                htmlAlarmPlaying = true;
+                if (navigator.vibrate) {
+                  timerAlarmInterval = setInterval(() => {
+                    if (timerAlarmActive && navigator.vibrate) {
+                      try { navigator.vibrate([250, 120, 250, 120, 350]); } catch (e) {}
+                    }
+                  }, 1050);
+                }
+              }).catch(() => {
+                startWebAudioAlarmLoop();
+              });
+            } else {
+              htmlAlarmPlaying = true;
+            }
+          } catch (e) {
+            startWebAudioAlarmLoop();
+          }
+        } else {
+          startWebAudioAlarmLoop();
+        }
+      } else if (navigator.vibrate) {
+        try { navigator.vibrate([250, 120, 250, 120, 350]); } catch (e) {}
+      }
 
       // Safety auto-stop after 2 minutes if left unattended
       timerAlarmAutoStopTimeout = setTimeout(() => {
@@ -1290,21 +1610,47 @@
         showToast('Alarm sound is muted — unmute to test.');
         return;
       }
-      try {
-        const ctx = ensureAudioCtx();
-        if (!ctx) {
-          showToast('Web Audio is not supported in this browser.');
+      setPlaybackAudioSession();
+      startIosPlaybackKeepAlive();
+      ensureAudioCtx({ fromGesture: true });
+
+      const playWebAudioPreview = () => {
+        try {
+          const ctx = ensureAudioCtx({ fromGesture: true });
+          if (!ctx) return;
+          const previewGain = ctx.createGain();
+          previewGain.gain.setValueAtTime(2.0, ctx.currentTime);
+          previewGain.connect(getAlarmCompressor(ctx));
+          playIphoneAlarmBurst(ctx, previewGain);
+          setTimeout(() => {
+            try { previewGain.disconnect(); } catch (e) {}
+            stopIosPlaybackKeepAliveIfIdle();
+          }, 950);
+        } catch (e) {}
+      };
+
+      const el = ensureAlarmAudioEl();
+      if (el) {
+        try {
+          el.muted = false;
+          el.volume = 1.0;
+          el.loop = false;
+          try { el.currentTime = 0; } catch (e) {}
+          const p = el.play();
+          alarmAudioUnlocked = true;
+          if (p && typeof p.then === 'function') {
+            p.then(() => {
+              setTimeout(() => stopIosPlaybackKeepAliveIfIdle(), 1150);
+            }).catch(() => playWebAudioPreview());
+          } else {
+            setTimeout(() => stopIosPlaybackKeepAliveIfIdle(), 1150);
+          }
+          showToast('Playing loud iPhone-style alarm preview');
           return;
-        }
-        const previewGain = ctx.createGain();
-        previewGain.gain.setValueAtTime(2.0, ctx.currentTime);
-        previewGain.connect(getAlarmCompressor(ctx));
-        playIphoneAlarmBurst(ctx, previewGain);
-        setTimeout(() => {
-          try { previewGain.disconnect(); } catch (e) {}
-        }, 900);
-        showToast('Playing loud iPhone-style alarm preview');
-      } catch (e) {}
+        } catch (e) {}
+      }
+      playWebAudioPreview();
+      showToast('Playing loud iPhone-style alarm preview');
     }
 
     function formatTime(sec) {
@@ -1526,12 +1872,16 @@
         timerEndTime = null;
         timerSeconds = remaining;
         timerPausedMidRun = timerSeconds > 0 && timerSeconds < timerPreset;
+        stopIosPlaybackKeepAliveIfIdle();
         updateTimerUI();
         return;
       }
 
       timerEditMode = false;
-      ensureAudioCtx();
+      // Synchronously unlock iOS Playback session & alarm <audio> inside the user's tap gesture
+      startIosPlaybackKeepAlive();
+      primeAlarmAudioOnGesture();
+      ensureAudioCtx({ fromGesture: true });
       if (timerSeconds <= 0) timerSeconds = timerPreset;
       timerPausedMidRun = false;
       timerEndTime = Date.now() + timerSeconds * 1000;
@@ -2127,6 +2477,7 @@
       timerPausedMidRun = false;
       timerEditMode = false;
       timerSeconds = timerPreset;
+      stopIosPlaybackKeepAliveIfIdle();
       updateTimerUI();
     });
     document.getElementById('timer-sub-btn').addEventListener('click', () => adjustTimerSeconds(-15));
@@ -2537,11 +2888,24 @@
       return metroMasterGain;
     }
 
+    function getMetroClockSec(ctx) {
+      if (ctx && ctx.state === 'running') return ctx.currentTime;
+      return (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    }
+
     function scheduleMetronomeNote(beatIdx, time) {
       const ctx = ensureAudioCtx();
-      if (!ctx) return;
-      const sink = getMetroAudioSink(ctx);
       const isAccent = metroBeatsPerBar > 1 && beatIdx === 0;
+      if (!ctx || ctx.state !== 'running') {
+        const nowSec = getMetroClockSec(null);
+        const delayMs = Math.max(0, Math.round((time - nowSec) * 1000));
+        setTimeout(() => {
+          if (metroRunning) playMetroFallbackClick(isAccent);
+        }, delayMs);
+        metroVisualQueue.push({ beat: beatIdx, time, clock: 'wall' });
+        return;
+      }
+      const sink = getMetroAudioSink(ctx);
 
       // Primary crisp woodblock/click body
       const osc = ctx.createOscillator();
@@ -2575,17 +2939,18 @@
       ping.start(time);
       ping.stop(time + 0.018);
 
-      metroVisualQueue.push({ beat: beatIdx, time });
+      metroVisualQueue.push({ beat: beatIdx, time, clock: 'audio' });
     }
 
     function metroScheduler() {
+      if (!metroRunning) return;
       const ctx = ensureAudioCtx();
-      if (!ctx || !metroRunning) return;
-      if (metroNextNoteTime < ctx.currentTime - 0.15) {
-        metroNextNoteTime = ctx.currentTime + 0.02;
+      const nowSec = getMetroClockSec(ctx);
+      if (metroNextNoteTime < nowSec - 0.15 || metroNextNoteTime > nowSec + 5) {
+        metroNextNoteTime = nowSec + 0.02;
       }
       const scheduleAheadSec = 0.12;
-      while (metroNextNoteTime < ctx.currentTime + scheduleAheadSec) {
+      while (metroNextNoteTime < nowSec + scheduleAheadSec) {
         scheduleMetronomeNote(metroCurrentBeat, metroNextNoteTime);
         metroNextNoteTime += 60.0 / metroBpm;
         metroCurrentBeat = (metroCurrentBeat + 1) % metroBeatsPerBar;
@@ -2609,19 +2974,25 @@
     function drawMetroVisuals() {
       if (!metroRunning) return;
       const ctx = ensureAudioCtx();
-      if (ctx) {
-        let latestBeat = null;
-        while (metroVisualQueue.length && metroVisualQueue[0].time <= ctx.currentTime + 0.008) {
+      const audioNow = (ctx && ctx.state === 'running') ? ctx.currentTime : null;
+      const wallNow = getMetroClockSec(null);
+      let latestBeat = null;
+      while (metroVisualQueue.length) {
+        const next = metroVisualQueue[0];
+        const refNow = next.clock === 'audio' && audioNow !== null ? audioNow : wallNow;
+        if (next.time <= refNow + 0.008) {
           latestBeat = metroVisualQueue.shift().beat;
+        } else {
+          break;
         }
-        if (latestBeat !== null) {
-          renderMetroBeatDots(latestBeat);
-          clearTimeout(metroLastVisualResetTimer);
-          const flashMs = Math.min(130, Math.round((60000 / metroBpm) * 0.45));
-          metroLastVisualResetTimer = setTimeout(() => {
-            if (metroRunning) renderMetroBeatDots(-1);
-          }, flashMs);
-        }
+      }
+      if (latestBeat !== null) {
+        renderMetroBeatDots(latestBeat);
+        clearTimeout(metroLastVisualResetTimer);
+        const flashMs = Math.min(130, Math.round((60000 / metroBpm) * 0.45));
+        metroLastVisualResetTimer = setTimeout(() => {
+          if (metroRunning) renderMetroBeatDots(-1);
+        }, flashMs);
       }
       metroRafId = requestAnimationFrame(drawMetroVisuals);
     }
@@ -2667,25 +3038,32 @@
         clearTimeout(metroLastVisualResetTimer);
         metroVisualQueue = [];
         renderMetroBeatDots(-1);
+        stopIosPlaybackKeepAliveIfIdle();
         btn.innerHTML = '<i data-lucide="play" class="w-6 h-6 fill-current ml-0.5"></i>';
         btn.setAttribute('aria-label', 'Start Metronome');
         btn.classList.remove('bg-rose-500', 'hover:bg-rose-400', 'text-white');
         btn.classList.add('bg-teal-500', 'hover:bg-teal-400', 'text-slate-950');
         if (statusEl) statusEl.textContent = 'Stopped';
       } else {
-        const ctx = ensureAudioCtx();
-        if (!ctx) {
-          showToast('Web Audio is not supported in this browser.');
-          return;
+        // Synchronously switch iOS to Playback session & unlock fallback clicks inside the user gesture
+        startIosPlaybackKeepAlive();
+        primeMetroFallbackOnGesture();
+        const ctx = ensureAudioCtx({ fromGesture: true });
+        if (ctx && ctx.state !== 'running') {
+          try {
+            await Promise.race([
+              ctx.resume(),
+              new Promise(resolve => setTimeout(resolve, 250))
+            ]);
+          } catch (e) {}
         }
-        if (ctx.state === 'suspended') {
-          try { await ctx.resume(); } catch (e) {}
+        if (ctx && ctx.state === 'running') {
+          getMetroAudioSink(ctx);
         }
-        getMetroAudioSink(ctx);
         metroRunning = true;
         metroCurrentBeat = 0;
         metroVisualQueue = [];
-        metroNextNoteTime = ctx.currentTime + 0.025;
+        metroNextNoteTime = getMetroClockSec(ctx) + 0.025;
         metroScheduler();
         metroInterval = setInterval(metroScheduler, 25);
         metroRafId = requestAnimationFrame(drawMetroVisuals);
@@ -3825,6 +4203,10 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         maybeBackgroundSync('visible');
+        if (metroRunning || timerInterval || timerAlarmActive) {
+          startIosPlaybackKeepAlive();
+          ensureAudioCtx();
+        }
       } else if (document.visibilityState === 'hidden') {
         flushPendingSync('hidden');
       }
