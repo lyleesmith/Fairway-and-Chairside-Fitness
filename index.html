@@ -483,16 +483,41 @@
           </div>
         </div>
 
-        <!-- 28-Day Workout Consistency -->
+        <!-- Monthly Workout Consistency Calendar -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <div class="flex items-center justify-between mb-3">
-            <h4 class="text-sm font-semibold text-slate-900">28-Day Workout Consistency</h4>
-            <div class="flex items-center gap-2 text-xs text-slate-500">
-              <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-100 border border-slate-200 inline-block"></span> Rest</span>
-              <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-teal-600 inline-block"></span> Logged</span>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h4 class="text-sm font-semibold text-slate-900">Workout Consistency Calendar</h4>
+              <p id="workout-cal-summary" class="text-[11px] text-slate-500 mt-0.5"></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-1 bg-slate-100 rounded-xl p-1">
+                <button id="workout-cal-prev" type="button" class="p-1 rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 transition-colors" title="Previous month" aria-label="Previous month">
+                  <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+                <span id="workout-cal-month-label" class="text-xs font-bold text-slate-800 px-2 min-w-[116px] text-center"></span>
+                <button id="workout-cal-next" type="button" class="p-1 rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 transition-colors" title="Next month" aria-label="Next month">
+                  <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <button id="workout-cal-today" type="button" class="hidden px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold text-slate-600">Today</button>
             </div>
           </div>
-          <div id="consistency-grid" class="grid grid-cols-7 gap-2"></div>
+          <div class="grid grid-cols-7 gap-1.5 sm:gap-2 mb-1.5 text-center">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Sun</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Mon</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Tue</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Wed</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Thu</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Fri</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Sat</div>
+          </div>
+          <div id="consistency-grid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+          <div class="flex flex-wrap items-center justify-end gap-3 mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500">
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-50 border border-slate-200 inline-block"></span> Rest</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-teal-600 inline-block"></span> Logged</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-white border-2 border-amber-400 inline-block"></span> Today</span>
+          </div>
         </div>
 
         <!-- Workout History Log -->
@@ -923,7 +948,20 @@
           sender: 'bot',
           text: "Welcome! I've loaded your exact current routine (2-min dead hangs, 2-min weighted toe touches, 5×5 cable chest fly @ 40 lbs, 40 lb thoracic rotations 5R/5L, and 20 lb 60° single-arm reverse fly) plus targeted hip mobility & posture add-ons for dentistry and golf. Tap any set bubble as you go, use the 2:00 timer for your holds, and hit Log Workout when you're done!"
         }
-      ]
+      ],
+      syncMeta: {
+        updatedAt: 0,
+        resetAt: 0,
+        deletedIds: {},
+        sections: {
+          exercises: 0,
+          todayCompletedSets: 0,
+          legCompletedSteps: 0,
+          timerPreset: 0,
+          weeklyGoal: 0,
+          botMessages: 0
+        }
+      }
     };
 
     // Audio & Timer state
@@ -962,6 +1000,72 @@
       });
     }
 
+    const SYNC_SECTION_KEYS = [
+      'exercises',
+      'todayCompletedSets',
+      'legCompletedSteps',
+      'timerPreset',
+      'weeklyGoal',
+      'botMessages'
+    ];
+    let localMutationCounter = 0;
+
+    function createEmptySyncMeta() {
+      const sections = {};
+      SYNC_SECTION_KEYS.forEach(k => { sections[k] = 0; });
+      return {
+        updatedAt: 0,
+        resetAt: 0,
+        deletedIds: {},
+        sections
+      };
+    }
+
+    function ensureSyncMeta(target = state) {
+      if (!target || typeof target !== 'object') return createEmptySyncMeta();
+      const raw = target.syncMeta && typeof target.syncMeta === 'object' ? target.syncMeta : {};
+      const sections = {};
+      const rawSections = raw.sections && typeof raw.sections === 'object' ? raw.sections : {};
+      SYNC_SECTION_KEYS.forEach(k => {
+        const val = Number(rawSections[k]);
+        sections[k] = Number.isFinite(val) && val > 0 ? val : 0;
+      });
+      const deletedIds = {};
+      if (raw.deletedIds && typeof raw.deletedIds === 'object') {
+        Object.keys(raw.deletedIds).forEach(id => {
+          const ts = Number(raw.deletedIds[id]);
+          if (Number.isFinite(ts) && ts > 0) deletedIds[id] = ts;
+        });
+      }
+      const updatedAt = Number(raw.updatedAt);
+      const resetAt = Number(raw.resetAt);
+      target.syncMeta = {
+        updatedAt: Number.isFinite(updatedAt) && updatedAt > 0 ? updatedAt : 0,
+        resetAt: Number.isFinite(resetAt) && resetAt > 0 ? resetAt : 0,
+        deletedIds,
+        sections
+      };
+      return target.syncMeta;
+    }
+
+    function touchSyncSections(sections, now = Date.now()) {
+      const meta = ensureSyncMeta(state);
+      meta.updatedAt = Math.max(meta.updatedAt || 0, now);
+      const list = Array.isArray(sections) ? sections : (sections ? [sections] : []);
+      list.forEach(key => {
+        if (SYNC_SECTION_KEYS.includes(key)) {
+          meta.sections[key] = Math.max(meta.sections[key] || 0, now);
+        }
+      });
+    }
+
+    function recordDeletion(id, now = Date.now()) {
+      if (!id) return;
+      const meta = ensureSyncMeta(state);
+      meta.deletedIds[id] = Math.max(meta.deletedIds[id] || 0, now);
+      meta.updatedAt = Math.max(meta.updatedAt || 0, now);
+    }
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -974,17 +1078,27 @@
       } catch (e) {
         // Ignore storage errors in restricted environments
       }
+      ensureSyncMeta(state);
       normalizeExercises(state.exercises);
     }
 
-    function saveState(skipCloud = false) {
+    function saveState(opts = false) {
+      const options = typeof opts === 'boolean' ? { skipCloud: opts } : (opts || {});
+      const skipCloud = Boolean(options.skipCloud);
+      const immediate = Boolean(options.immediate);
+      ensureSyncMeta(state);
+      if (!skipCloud) {
+        localMutationCounter++;
+        touchSyncSections(options.sections, Date.now());
+        setCloudDirty(true);
+      }
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
         // Ignore storage errors
       }
       if (!skipCloud) {
-        scheduleCloudPush();
+        scheduleCloudPush({ immediate });
       }
     }
 
@@ -1312,7 +1426,7 @@
       timerSeconds = clamped;
       if (persist) {
         state.timerPreset = clamped;
-        saveState();
+        saveState({ sections: 'timerPreset' });
       }
       updateTimerUI();
       if (startImmediately) {
@@ -1340,7 +1454,7 @@
         timerSeconds = nextVal;
         timerPreset = nextVal;
         state.timerPreset = nextVal;
-        saveState();
+        saveState({ sections: 'timerPreset' });
       }
       updateTimerUI();
     }
@@ -1716,9 +1830,8 @@
         }
       });
 
-      // 3. 28-Day Workout & Putting Consistency Grids + Putting Progress
-      const loggedDates = new Set(state.history.map(h => h.dateISO.slice(0, 10)));
-      render28DayGrid('consistency-grid', loggedDates, 'bg-teal-600 text-white border-teal-700');
+      // 3. Monthly Workout Consistency Calendar & 28-Day Putting Consistency Grid + Putting Progress
+      renderWorkoutCalendar();
 
       const putting = computePuttingStats();
       render28DayGrid('progress-putting-grid', putting.loggedDates, 'bg-emerald-600 text-white border-emerald-700');
@@ -1797,7 +1910,7 @@
         const ex = state.exercises.find(e => e.name.toLowerCase().includes(targetKey));
         if (ex && !isNaN(newWt)) {
           ex.weight = newWt;
-          saveState();
+          saveState({ sections: 'exercises' });
           renderExercises();
           reply = `Updated <strong>${ex.name}</strong> to <strong>${newWt} lbs</strong>! Keep your form crisp—if you hit all sets cleanly twice in a row, that's your cue to progress.`;
         }
@@ -1819,7 +1932,7 @@
       }
 
       state.botMessages.push({ sender: 'bot', text: reply });
-      saveState();
+      saveState({ sections: 'botMessages' });
       renderBotMessages();
     }
 
@@ -1899,7 +2012,7 @@
         if (!state.todayCompletedSets[id]) state.todayCompletedSets[id] = Array(btnCount).fill(false);
         while (state.todayCompletedSets[id].length < btnCount) state.todayCompletedSets[id].push(false);
         state.todayCompletedSets[id][setIdx] = !state.todayCompletedSets[id][setIdx];
-        saveState();
+        saveState({ sections: 'todayCompletedSets' });
         renderExercises();
       } else if (action === 'complete-all' && ex) {
         const btnCount = getExerciseButtonCount(ex);
@@ -1907,27 +2020,27 @@
         state.todayCompletedSets[id] = allDone
           ? Array(btnCount).fill(false)
           : Array.from({ length: btnCount }, (_, idx) => idx < ex.sets);
-        saveState();
+        saveState({ sections: 'todayCompletedSets' });
         renderExercises();
       } else if (action === 'weight-up' && ex) {
         ex.weight += 5;
-        saveState();
+        saveState({ sections: 'exercises' });
         renderExercises();
       } else if (action === 'weight-down' && ex) {
         ex.weight = Math.max(0, ex.weight - 5);
-        saveState();
+        saveState({ sections: 'exercises' });
         renderExercises();
       } else if (action === 'time-up' && ex) {
         ex.durationSec = (ex.durationSec || 30) + 15;
         ex.customDurationSet = true;
         ex.repsLabel = `${formatDurationFull(ex.durationSec)} a side`;
-        saveState();
+        saveState({ sections: 'exercises' });
         renderExercises();
       } else if (action === 'time-down' && ex) {
         ex.durationSec = Math.max(15, (ex.durationSec || 30) - 15);
         ex.customDurationSet = true;
         ex.repsLabel = `${formatDurationFull(ex.durationSec)} a side`;
-        saveState();
+        saveState({ sections: 'exercises' });
         renderExercises();
       } else if (action === 'start-timer') {
         const sec = parseInt(target.dataset.sec, 10) || 60;
@@ -1936,7 +2049,7 @@
         openConfirm('Remove Exercise', `Remove "${ex.name}" from your routine?`, () => {
           state.exercises = state.exercises.filter(x => x.id !== id);
           delete state.todayCompletedSets[id];
-          saveState();
+          saveState({ sections: ['exercises', 'todayCompletedSets'], immediate: true });
           renderExercises();
           showToast('Exercise removed');
         });
@@ -1972,8 +2085,10 @@
       }
       const pickedDate = document.getElementById('workout-date-input').value || getLocalYYYYMMDD();
       const entryDateISO = `${pickedDate}T12:00:00`;
+      const nowMs = Date.now();
       const entry = {
-        id: 'sess_' + Date.now(),
+        id: 'sess_' + nowMs,
+        createdAt: nowMs,
         dateISO: entryDateISO,
         completedCount: completed.length,
         totalCount: state.exercises.length,
@@ -1989,7 +2104,7 @@
       state.history.sort((a, b) => new Date(b.dateISO) - new Date(a.dateISO));
       state.todayCompletedSets = {};
       document.getElementById('workout-date-input').value = getLocalYYYYMMDD();
-      saveState();
+      saveState({ sections: 'todayCompletedSets', immediate: true });
       renderStats();
       renderExercises();
       showToast(`Workout logged for ${pickedDate}!`);
@@ -1997,7 +2112,7 @@
 
     document.getElementById('reset-today-btn').addEventListener('click', () => {
       state.todayCompletedSets = {};
-      saveState();
+      saveState({ sections: 'todayCompletedSets' });
       renderExercises();
       showToast('Cleared today’s checkmarks');
     });
@@ -2089,7 +2204,7 @@
         cue,
         tag: category === 'hip-mobility' ? 'Hip Mobility' : category === 'golf-dentist' ? 'Dentist & Golf' : 'Routine'
       });
-      saveState();
+      saveState({ sections: 'exercises', immediate: true });
       renderExercises();
       document.getElementById('add-exercise-form').reset();
       document.getElementById('add-modal').classList.add('hidden');
@@ -2106,7 +2221,8 @@
       const id = btn.dataset.id;
       openConfirm('Delete Session', 'Remove this logged workout from history?', () => {
         state.history = state.history.filter(h => h.id !== id);
-        saveState();
+        recordDeletion(id);
+        saveState({ immediate: true });
         renderStats();
         renderProgress();
         showToast('Session deleted');
@@ -2116,13 +2232,18 @@
     document.getElementById('load-sample-btn').addEventListener('click', () => {
       const sample = [];
       const dayOffsets = [2, 5, 9, 12, 14, 18, 21, 24];
+      const nowMs = Date.now();
+      const meta = ensureSyncMeta(state);
       dayOffsets.forEach((daysAgo, idx) => {
         const d = new Date();
         d.setDate(d.getDate() - daysAgo);
         const flyWt = idx < 4 ? 35 : 40;
         const rotWt = idx < 3 ? 35 : 40;
+        const sampleId = 'sample_' + daysAgo;
+        delete meta.deletedIds[sampleId];
         sample.push({
-          id: 'sample_' + daysAgo,
+          id: sampleId,
+          createdAt: nowMs,
           dateISO: d.toISOString(),
           completedCount: 7,
           totalCount: state.exercises.length,
@@ -2135,7 +2256,7 @@
         });
       });
       state.history = sample;
-      saveState();
+      saveState({ immediate: true });
       renderStats();
       renderProgress();
       showToast('Loaded sample progress data');
@@ -2184,6 +2305,15 @@
           legCompletedSteps: parsed.legCompletedSteps && typeof parsed.legCompletedSteps === 'object' ? parsed.legCompletedSteps : state.legCompletedSteps
         };
         normalizeExercises(state.exercises);
+        const importMeta = ensureSyncMeta(state);
+        importMeta.resetAt = 0;
+        [
+          ...(state.history || []),
+          ...(state.legChallengeHistory || []),
+          ...(state.puttingHistory || [])
+        ].forEach(item => {
+          if (item && item.id) delete importMeta.deletedIds[item.id];
+        });
         if (Number.isFinite(state.timerPreset) && state.timerPreset >= 1) {
           timerPreset = Math.max(1, Math.min(5999, Math.round(state.timerPreset)));
           if (!timerInterval && !timerAlarmActive) {
@@ -2191,10 +2321,7 @@
             updateTimerUI();
           }
         }
-        saveState();
-        if (firebaseCfg && firebaseAuth) {
-          pushToCloud();
-        }
+        saveState({ sections: SYNC_SECTION_KEYS, immediate: true });
         renderStats();
         renderExercises();
         renderLegChallenge();
@@ -2210,10 +2337,14 @@
 
     document.getElementById('clear-history-btn').addEventListener('click', () => {
       openConfirm('Reset All Data', 'This will clear your workout history and restore default exercises.', () => {
+        const nowMs = Date.now();
+        (state.history || []).forEach(h => { if (h && h.id) recordDeletion(h.id, nowMs); });
+        const meta = ensureSyncMeta(state);
+        meta.resetAt = nowMs;
         state.exercises = JSON.parse(JSON.stringify(DEFAULT_EXERCISES));
         state.history = [];
         state.todayCompletedSets = {};
-        saveState();
+        saveState({ sections: ['exercises', 'todayCompletedSets'], immediate: true });
         renderStats();
         renderExercises();
         renderProgress();
@@ -2326,16 +2457,19 @@
       swInterval = null;
       const pickedDate = document.getElementById('leg-date-input').value || getLocalYYYYMMDD();
       const nowISO = `${pickedDate}T12:00:00`;
+      const nowMs = Date.now();
       if (!state.legChallengeHistory) state.legChallengeHistory = [];
       state.legChallengeHistory.push({
-        id: 'leg_' + Date.now(),
+        id: 'leg_' + nowMs,
+        createdAt: nowMs,
         dateISO: nowISO,
         seconds: swSeconds
       });
       state.legChallengeHistory.sort((a, b) => new Date(b.dateISO) - new Date(a.dateISO));
       if (document.getElementById('leg-count-weekly').checked) {
         state.history.push({
-          id: 'sess_' + Date.now(),
+          id: 'sess_' + nowMs,
+          createdAt: nowMs,
           dateISO: nowISO,
           completedCount: 6,
           totalCount: 6,
@@ -2347,7 +2481,7 @@
       const savedTime = formatTime(swSeconds);
       swSeconds = 0;
       state.legCompletedSteps = {};
-      saveState();
+      saveState({ sections: 'legCompletedSteps', immediate: true });
       renderStats();
       renderLegChallenge();
       showToast(`Saved 75-Rep Leg Challenge: ${savedTime}!`);
@@ -2359,7 +2493,7 @@
       const step = parseInt(btn.dataset.step, 10);
       if (!state.legCompletedSteps) state.legCompletedSteps = {};
       state.legCompletedSteps[step] = !state.legCompletedSteps[step];
-      saveState();
+      saveState({ sections: 'legCompletedSteps' });
       renderLegChallenge();
     });
 
@@ -2368,7 +2502,8 @@
       if (!btn) return;
       const id = btn.dataset.id;
       state.legChallengeHistory = (state.legChallengeHistory || []).filter(h => h.id !== id);
-      saveState();
+      recordDeletion(id);
+      saveState({ immediate: true });
       renderLegChallenge();
       showToast('Attempt removed');
     });
@@ -2589,6 +2724,125 @@
       };
     }
 
+    let workoutCalYear = new Date().getFullYear();
+    let workoutCalMonth = new Date().getMonth(); // 0-indexed (0 = Jan, 11 = Dec)
+
+    function renderWorkoutCalendar() {
+      const grid = document.getElementById('consistency-grid');
+      if (!grid) return;
+
+      const now = new Date();
+      const todayISO = getLocalYYYYMMDD(now);
+      const isCurrentMonth = workoutCalYear === now.getFullYear() && workoutCalMonth === now.getMonth();
+
+      const monthDate = new Date(workoutCalYear, workoutCalMonth, 1);
+      const monthLabel = monthDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+      const labelEl = document.getElementById('workout-cal-month-label');
+      if (labelEl) labelEl.textContent = monthLabel;
+
+      const todayBtn = document.getElementById('workout-cal-today');
+      if (todayBtn) todayBtn.classList.toggle('hidden', isCurrentMonth);
+
+      // Group logged workouts by local YYYY-MM-DD
+      const sessionsByDate = new Map();
+      (state.history || []).forEach(sess => {
+        if (!sess || !sess.dateISO) return;
+        const d = new Date(sess.dateISO);
+        const key = Number.isFinite(d.getTime()) ? getLocalYYYYMMDD(d) : String(sess.dateISO).slice(0, 10);
+        if (!sessionsByDate.has(key)) sessionsByDate.set(key, []);
+        sessionsByDate.get(key).push(sess);
+      });
+
+      const firstWeekday = monthDate.getDay(); // 0 = Sun (far left) .. 6 = Sat (far right)
+      const daysInMonth = new Date(workoutCalYear, workoutCalMonth + 1, 0).getDate();
+      const totalCells = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
+
+      const cells = [];
+      let monthLoggedDays = 0;
+      let monthSessionsCount = 0;
+
+      for (let i = 0; i < totalCells; i++) {
+        const dayNum = i - firstWeekday + 1;
+        if (dayNum < 1 || dayNum > daysInMonth) {
+          cells.push(`<div class="h-11 rounded-xl bg-slate-50/40 border border-transparent" aria-hidden="true"></div>`);
+          continue;
+        }
+
+        const cellDate = new Date(workoutCalYear, workoutCalMonth, dayNum);
+        const iso = getLocalYYYYMMDD(cellDate);
+        const daySessions = sessionsByDate.get(iso) || [];
+        const hit = daySessions.length > 0;
+        const isToday = iso === todayISO;
+        const isFuture = iso > todayISO;
+
+        if (hit) {
+          monthLoggedDays++;
+          monthSessionsCount += daySessions.length;
+        }
+
+        const fullDateLabel = cellDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        let tooltip = fullDateLabel;
+        if (hit) {
+          const exNames = daySessions
+            .flatMap(s => (s.exercisesSnapshot || []).map(e => e.name))
+            .filter(Boolean);
+          const uniquePreview = [...new Set(exNames)].slice(0, 4).join(', ');
+          tooltip = `${fullDateLabel} — ${daySessions.length} workout${daySessions.length === 1 ? '' : 's'}${uniquePreview ? ': ' + uniquePreview : ''}`;
+        } else if (isToday) {
+          tooltip = `${fullDateLabel} (Today)`;
+        }
+
+        const baseStyle = hit
+          ? 'bg-teal-600 text-white border-teal-700 font-bold shadow-xs'
+          : isFuture
+          ? 'bg-white text-slate-300 border-slate-100 font-medium'
+          : 'bg-slate-50 text-slate-600 border-slate-200 font-medium';
+        const todayRing = isToday ? ' ring-2 ring-amber-400 ring-offset-1' : '';
+
+        cells.push(`
+          <div class="relative h-11 rounded-xl flex flex-col items-center justify-center text-xs border transition-colors ${baseStyle}${todayRing}" title="${tooltip.replace(/"/g, '&quot;')}">
+            <span>${dayNum}</span>
+            ${daySessions.length > 1 ? `<span class="text-[9px] leading-none font-bold text-teal-100 mt-0.5">${daySessions.length}×</span>` : ''}
+          </div>
+        `);
+      }
+
+      grid.innerHTML = cells.join('');
+
+      const summaryEl = document.getElementById('workout-cal-summary');
+      if (summaryEl) {
+        const shortMonth = monthDate.toLocaleDateString(undefined, { month: 'short' });
+        summaryEl.textContent = monthSessionsCount === 0
+          ? `No workouts logged in ${shortMonth} yet`
+          : `${monthSessionsCount} workout${monthSessionsCount === 1 ? '' : 's'} across ${monthLoggedDays} day${monthLoggedDays === 1 ? '' : 's'} in ${shortMonth}`;
+      }
+    }
+
+    document.getElementById('workout-cal-prev').addEventListener('click', () => {
+      workoutCalMonth--;
+      if (workoutCalMonth < 0) {
+        workoutCalMonth = 11;
+        workoutCalYear--;
+      }
+      renderWorkoutCalendar();
+    });
+
+    document.getElementById('workout-cal-next').addEventListener('click', () => {
+      workoutCalMonth++;
+      if (workoutCalMonth > 11) {
+        workoutCalMonth = 0;
+        workoutCalYear++;
+      }
+      renderWorkoutCalendar();
+    });
+
+    document.getElementById('workout-cal-today').addEventListener('click', () => {
+      const now = new Date();
+      workoutCalYear = now.getFullYear();
+      workoutCalMonth = now.getMonth();
+      renderWorkoutCalendar();
+    });
+
     function render28DayGrid(containerId, loggedDates, activeClass) {
       const grid = document.getElementById(containerId);
       if (!grid) return;
@@ -2672,9 +2926,11 @@
       const bpm = parseInt(document.getElementById('putting-bpm-input').value, 10) || 60;
       const note = document.getElementById('putting-note').value.trim();
       const pickedDate = document.getElementById('putting-date-input').value || getLocalYYYYMMDD();
+      const nowMs = Date.now();
       if (!state.puttingHistory) state.puttingHistory = [];
       state.puttingHistory.push({
-        id: 'putt_' + Date.now(),
+        id: 'putt_' + nowMs,
+        createdAt: nowMs,
         dateISO: `${pickedDate}T12:00:00`,
         mins,
         bpm,
@@ -2683,7 +2939,7 @@
       state.puttingHistory.sort((a, b) => new Date(b.dateISO) - new Date(a.dateISO));
       document.getElementById('putting-date-input').value = getLocalYYYYMMDD();
       document.getElementById('putting-note').value = '';
-      saveState();
+      saveState({ immediate: true });
       renderPutting();
       if (state.activeTab === 'progress') renderProgress();
       showToast(`Logged ${mins} min putting @ ${bpm} BPM!`);
@@ -2694,7 +2950,8 @@
       if (!btn) return;
       const id = btn.dataset.id;
       state.puttingHistory = (state.puttingHistory || []).filter(p => p.id !== id);
-      saveState();
+      recordDeletion(id);
+      saveState({ immediate: true });
       renderPutting();
       if (state.activeTab === 'progress') renderProgress();
       showToast('Putting session removed');
@@ -2704,12 +2961,14 @@
     document.getElementById('progress-putting-history-list').addEventListener('click', handlePuttingDeleteClick);
     document.getElementById('progress-open-putting-btn').addEventListener('click', () => switchTab('putting'));
 
-    // Cloud Sync (Firebase Auth + Firestore REST API)
+    // Cloud Sync (Firebase Auth + Firestore REST API — Bidirectional Pull/Merge/Push)
     const SYNC_CFG_KEY = 'dentist_golf_firebase_cfg_v1';
     const SYNC_AUTH_KEY = 'dentist_golf_firebase_auth_v1';
+    const SYNC_DIRTY_KEY = 'dentist_golf_sync_dirty_v1';
     const SYNC_GOOGLE_REDIRECT_KEY = 'dentist_golf_google_redirect_v1';
     const DEFAULT_FIREBASE_PROJECT_ID = 'fairway-and-chairside-fitness';
     const FIREBASE_SDK_BASE = 'https://www.gstatic.com/firebasejs/11.3.1';
+    const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
     let firebaseCfg = null;
     let firebaseAuth = null; // { uid, email, idToken, refreshToken, expiresAt, provider }
     let firebaseSdk = null;
@@ -2717,6 +2976,12 @@
     let firebaseSdkAuth = null;
     let firebaseSdkConfigKey = '';
     let cloudPushTimer = null;
+    let syncStatus = 'idle'; // 'idle' | 'syncing' | 'synced' | 'pending' | 'offline' | 'error' | 'auth-error'
+    let lastSyncedAt = 0;
+    let lastSyncError = '';
+    let lastBackgroundSyncAt = 0;
+    let syncInFlightPromise = null;
+    let syncQueuedOpts = null;
 
     function getSyncConfig() {
       try {
@@ -2734,6 +2999,25 @@
       }
     }
 
+    function isCloudDirty() {
+      try {
+        return localStorage.getItem(SYNC_DIRTY_KEY) === '1';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function setCloudDirty(dirty) {
+      try {
+        if (dirty) localStorage.setItem(SYNC_DIRTY_KEY, '1');
+        else localStorage.removeItem(SYNC_DIRTY_KEY);
+      } catch (e) {}
+      if (dirty && firebaseAuth && firebaseAuth.uid && syncStatus !== 'syncing' && syncStatus !== 'auth-error') {
+        syncStatus = navigator.onLine === false ? 'offline' : 'pending';
+        updateSyncUI();
+      }
+    }
+
     function saveAuth(authObj) {
       firebaseAuth = authObj;
       try {
@@ -2744,6 +3028,7 @@
 
     function showSyncFeedback(msg, isError = false) {
       const el = document.getElementById('sync-feedback');
+      if (!el) return;
       el.textContent = msg;
       el.className = `text-xs rounded-lg p-2.5 ${isError ? 'bg-rose-50 text-rose-700 border border-rose-200' : 'bg-teal-50 text-teal-800 border border-teal-200'}`;
       el.classList.remove('hidden');
@@ -2756,13 +3041,54 @@
       const outBox = document.getElementById('sync-auth-logged-out');
       const inBox = document.getElementById('sync-auth-logged-in');
       const emailEl = document.getElementById('sync-user-email');
+      const lastTimeEl = document.getElementById('sync-last-time');
+      const syncNowBtn = document.getElementById('sync-now-btn');
 
       if (firebaseAuth && firebaseAuth.uid) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        label.textContent = 'Cloud Synced';
-        outBox.classList.add('hidden');
+        const needsReauth = syncStatus === 'auth-error';
+        outBox.classList.toggle('hidden', !needsReauth);
         inBox.classList.remove('hidden');
         emailEl.textContent = firebaseAuth.email || '';
+
+        if (syncStatus === 'syncing') {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+          label.textContent = 'Syncing…';
+        } else if (syncStatus === 'auth-error') {
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+          label.textContent = 'Sign In Again';
+        } else if (syncStatus === 'error') {
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+          label.textContent = 'Sync Error';
+        } else if (syncStatus === 'offline') {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          label.textContent = isCloudDirty() ? 'Offline (Unsynced)' : 'Offline';
+        } else if (syncStatus === 'pending' || isCloudDirty()) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+          label.textContent = 'Pending Sync';
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          label.textContent = 'Cloud Synced';
+        }
+
+        if (syncNowBtn) {
+          syncNowBtn.disabled = syncStatus === 'syncing';
+          syncNowBtn.textContent = syncStatus === 'syncing' ? 'Syncing…' : 'Sync Now';
+        }
+        if (lastTimeEl) {
+          if (syncStatus === 'auth-error' || syncStatus === 'error') {
+            lastTimeEl.textContent = lastSyncError || 'Sync failed — tap Sync Now to retry.';
+          } else if (syncStatus === 'offline') {
+            lastTimeEl.textContent = 'Offline — saved locally and will sync when back online.';
+          } else if (isCloudDirty()) {
+            lastTimeEl.textContent = lastSyncedAt
+              ? `Pending local changes • Last synced: ${new Date(lastSyncedAt).toLocaleTimeString()}`
+              : 'Pending local changes — syncing shortly…';
+          } else if (lastSyncedAt) {
+            lastTimeEl.textContent = 'Last synced: ' + new Date(lastSyncedAt).toLocaleTimeString();
+          } else {
+            lastTimeEl.textContent = 'Ready to sync across devices.';
+          }
+        }
       } else if (firebaseCfg && firebaseCfg.projectId && firebaseCfg.apiKey) {
         dot.className = 'w-2 h-2 rounded-full bg-amber-400';
         label.textContent = 'Sign In to Sync';
@@ -2774,6 +3100,22 @@
         outBox.classList.remove('hidden');
         inBox.classList.add('hidden');
       }
+    }
+
+    async function autoLoadHostingFirebaseConfig() {
+      if (window.location && window.location.protocol === 'file:') return null;
+      try {
+        const res = await fetch('/__/firebase/init.json', { cache: 'no-store' });
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data && data.projectId && data.apiKey) {
+          return {
+            projectId: String(data.projectId).trim(),
+            apiKey: String(data.apiKey).trim()
+          };
+        }
+      } catch (e) {}
+      return null;
     }
 
     function syncConfigFromInputsIfNeeded() {
@@ -2830,6 +3172,16 @@
       return { authMod: firebaseSdk.authMod, auth: firebaseSdkAuth };
     }
 
+    async function waitForSdkAuthReady(auth, timeoutMs = 4000) {
+      if (!auth || typeof auth.authStateReady !== 'function') return;
+      try {
+        await Promise.race([
+          auth.authStateReady(),
+          new Promise(resolve => setTimeout(resolve, timeoutMs))
+        ]);
+      } catch (e) {}
+    }
+
     async function applySdkAuthUser(user) {
       const tokenResult = await user.getIdTokenResult();
       const expiresAt = tokenResult.expirationTime
@@ -2843,8 +3195,10 @@
         expiresAt,
         provider: 'google'
       });
+      syncStatus = 'idle';
+      lastSyncError = '';
       updateSyncUI();
-      await pullFromCloud();
+      return await syncWithCloud({ reason: 'signin' });
     }
 
     function formatGoogleAuthError(err) {
@@ -2858,24 +3212,43 @@
       return code ? `${err?.message || 'Google sign-in failed.'} (${code})` : (err?.message || 'Google sign-in failed. Please try again.');
     }
 
-    async function ensureValidIdToken() {
+    async function ensureValidIdToken({ forceRefresh = false } = {}) {
       if (!firebaseCfg || !firebaseAuth) return null;
-      if (Date.now() < (firebaseAuth.expiresAt || 0) - 60000) {
+      if (!forceRefresh && firebaseAuth.idToken && Date.now() < (firebaseAuth.expiresAt || 0) - 60000) {
         return firebaseAuth.idToken;
       }
-      if (firebaseSdkAuth && firebaseSdkAuth.currentUser && firebaseSdkAuth.currentUser.uid === firebaseAuth.uid) {
+
+      // 1. Try Firebase Auth SDK first (especially for Google sign-in), awaiting authStateReady()
+      if (
+        (firebaseAuth.provider === 'google' || firebaseSdkAuth) &&
+        (!window.location || window.location.protocol !== 'file:')
+      ) {
         try {
-          const tokenResult = await firebaseSdkAuth.currentUser.getIdTokenResult(true);
-          saveAuth({
-            ...firebaseAuth,
-            idToken: tokenResult.token,
-            refreshToken: firebaseSdkAuth.currentUser.refreshToken || firebaseAuth.refreshToken,
-            expiresAt: tokenResult.expirationTime ? new Date(tokenResult.expirationTime).getTime() : (Date.now() + 3600 * 1000)
-          });
-          return firebaseAuth.idToken;
+          const { auth } = await ensureFirebaseWebAuth();
+          await waitForSdkAuthReady(auth);
+          if (auth.currentUser && auth.currentUser.uid === firebaseAuth.uid) {
+            const tokenResult = await auth.currentUser.getIdTokenResult(true);
+            saveAuth({
+              ...firebaseAuth,
+              idToken: tokenResult.token,
+              refreshToken: auth.currentUser.refreshToken || firebaseAuth.refreshToken,
+              expiresAt: tokenResult.expirationTime
+                ? new Date(tokenResult.expirationTime).getTime()
+                : (Date.now() + 3600 * 1000)
+            });
+            return firebaseAuth.idToken;
+          }
         } catch (e) {}
       }
-      if (!firebaseAuth.refreshToken) return null;
+
+      // 2. Fallback to securetoken refresh endpoint
+      if (!firebaseAuth.refreshToken) {
+        syncStatus = 'auth-error';
+        lastSyncError = 'Session expired — please sign in again to resume syncing.';
+        showSyncFeedback(lastSyncError, true);
+        updateSyncUI();
+        return null;
+      }
       try {
         const res = await fetch(`https://securetoken.googleapis.com/v1/token?key=${encodeURIComponent(firebaseCfg.apiKey)}`, {
           method: 'POST',
@@ -2883,7 +3256,18 @@
           body: `grant_type=refresh_token&refresh_token=${encodeURIComponent(firebaseAuth.refreshToken)}`
         });
         const data = await res.json();
-        if (!res.ok || !data.id_token) return null;
+        if (!res.ok || !data.id_token) {
+          const errMsg = data?.error?.message || '';
+          const isAuthFailure = res.status === 400 || res.status === 401 || res.status === 403 ||
+            /TOKEN_EXPIRED|INVALID_REFRESH_TOKEN|USER_DISABLED|USER_NOT_FOUND/i.test(errMsg);
+          syncStatus = isAuthFailure ? 'auth-error' : 'error';
+          lastSyncError = isAuthFailure
+            ? 'Session expired — please sign in again to resume syncing.'
+            : (errMsg || 'Could not refresh cloud session.');
+          showSyncFeedback(lastSyncError, true);
+          updateSyncUI();
+          return null;
+        }
         saveAuth({
           ...firebaseAuth,
           idToken: data.id_token,
@@ -2892,12 +3276,220 @@
         });
         return firebaseAuth.idToken;
       } catch (e) {
+        syncStatus = navigator.onLine === false ? 'offline' : 'error';
+        lastSyncError = navigator.onLine === false
+          ? 'Offline — saved locally and will sync when back online.'
+          : 'Network error refreshing cloud session.';
+        updateSyncUI();
         return null;
       }
     }
 
+    function getEntryCreatedAt(entry) {
+      if (entry && Number.isFinite(Number(entry.createdAt)) && Number(entry.createdAt) > 0) {
+        return Number(entry.createdAt);
+      }
+      if (entry && typeof entry.id === 'string') {
+        const match = entry.id.match(/^(?:sess|leg|putt)_(\d{10,})$/);
+        if (match) return parseInt(match[1], 10);
+      }
+      return 0;
+    }
+
+    function pruneDeletedIds(map, now = Date.now()) {
+      const out = {};
+      if (!map || typeof map !== 'object') return out;
+      Object.keys(map).forEach(id => {
+        const ts = Number(map[id]);
+        if (Number.isFinite(ts) && ts > 0 && (now - ts) < TOMBSTONE_TTL_MS) {
+          out[id] = ts;
+        }
+      });
+      return out;
+    }
+
+    function mergeHistoryList(localArr, remoteArr, deletedIds, { respectResetAt = 0 } = {}) {
+      const byId = new Map();
+      const addEntry = (item) => {
+        if (!item || typeof item !== 'object' || !item.id) return;
+        const createdAt = getEntryCreatedAt(item);
+        const delTs = deletedIds[item.id] || 0;
+        if (delTs && delTs >= createdAt) return;
+        if (respectResetAt > 0 && createdAt < respectResetAt) return;
+        const existing = byId.get(item.id);
+        if (!existing || (item.createdAt && !existing.createdAt)) {
+          byId.set(item.id, JSON.parse(JSON.stringify(item)));
+        }
+      };
+      (Array.isArray(remoteArr) ? remoteArr : []).forEach(addEntry);
+      (Array.isArray(localArr) ? localArr : []).forEach(addEntry);
+
+      return Array.from(byId.values()).sort((a, b) => {
+        const timeDiff = new Date(b.dateISO).getTime() - new Date(a.dateISO).getTime();
+        if (Number.isFinite(timeDiff) && timeDiff !== 0) return timeDiff;
+        const createdDiff = getEntryCreatedAt(b) - getEntryCreatedAt(a);
+        if (createdDiff !== 0) return createdDiff;
+        return String(b.id).localeCompare(String(a.id));
+      });
+    }
+
+    function mergeStates(localState, remoteState, remoteUpdatedAtMs = 0) {
+      const now = Date.now();
+      const localClone = JSON.parse(JSON.stringify(localState));
+      const remoteClone = remoteState && typeof remoteState === 'object'
+        ? JSON.parse(JSON.stringify(remoteState))
+        : {};
+      const localMeta = ensureSyncMeta(localClone);
+      const remoteMeta = ensureSyncMeta(remoteClone);
+      const remoteFallbackTs = remoteMeta.updatedAt || remoteUpdatedAtMs || 0;
+      const localFallbackTs = localMeta.updatedAt || 0;
+
+      // Union deletion tombstones
+      const combinedDeleted = { ...localMeta.deletedIds };
+      Object.keys(remoteMeta.deletedIds).forEach(id => {
+        combinedDeleted[id] = Math.max(combinedDeleted[id] || 0, remoteMeta.deletedIds[id] || 0);
+      });
+      const mergedDeletedIds = pruneDeletedIds(combinedDeleted, now);
+      const mergedResetAt = Math.max(localMeta.resetAt || 0, remoteMeta.resetAt || 0);
+
+      // Union history arrays by ID (never drops workouts from either device)
+      const mergedHistory = mergeHistoryList(localClone.history, remoteClone.history, mergedDeletedIds, {
+        respectResetAt: mergedResetAt
+      });
+      const mergedLegHistory = mergeHistoryList(localClone.legChallengeHistory, remoteClone.legChallengeHistory, mergedDeletedIds);
+      const mergedPuttingHistory = mergeHistoryList(localClone.puttingHistory, remoteClone.puttingHistory, mergedDeletedIds);
+
+      // Resolve mutable sections by per-section timestamp (falling back to document updatedAt)
+      const mergedSections = {};
+      const pickSection = (key, fallbackVal) => {
+        const hasLocal = localClone[key] !== undefined;
+        const hasRemote = remoteClone[key] !== undefined;
+        const localTs = localMeta.sections[key] || localFallbackTs;
+        const remoteTs = remoteMeta.sections[key] || remoteFallbackTs;
+        mergedSections[key] = Math.max(localTs, remoteTs);
+
+        if (!hasRemote) return hasLocal ? localClone[key] : fallbackVal;
+        if (!hasLocal) return remoteClone[key];
+        if (remoteTs > localTs) return remoteClone[key];
+        if (localTs > remoteTs) return localClone[key];
+        // Tie-breaker when neither has section timestamps yet (legacy cloud doc vs fresh device)
+        if (key === 'botMessages' && Array.isArray(localClone[key]) && Array.isArray(remoteClone[key])) {
+          return remoteClone[key].length >= localClone[key].length ? remoteClone[key] : localClone[key];
+        }
+        return remoteFallbackTs > 0 ? remoteClone[key] : localClone[key];
+      };
+
+      const mergedExercises = pickSection('exercises', JSON.parse(JSON.stringify(DEFAULT_EXERCISES)));
+      normalizeExercises(mergedExercises);
+
+      return {
+        ...localClone,
+        exercises: mergedExercises,
+        todayCompletedSets: pickSection('todayCompletedSets', {}),
+        history: mergedHistory,
+        legChallengeHistory: mergedLegHistory,
+        legCompletedSteps: pickSection('legCompletedSteps', {}),
+        puttingHistory: mergedPuttingHistory,
+        weeklyGoal: pickSection('weeklyGoal', 3),
+        timerPreset: pickSection('timerPreset', 120),
+        botMessages: pickSection('botMessages', localClone.botMessages || []),
+        // Never let cloud state hijack this device's currently open tab or filter
+        activeTab: localState.activeTab,
+        activeFilter: localState.activeFilter,
+        syncMeta: {
+          updatedAt: Math.max(localFallbackTs, remoteFallbackTs),
+          resetAt: mergedResetAt,
+          deletedIds: mergedDeletedIds,
+          sections: mergedSections
+        }
+      };
+    }
+
+    function buildSyncedPayload(st) {
+      const meta = ensureSyncMeta(st);
+      return {
+        exercises: st.exercises,
+        todayCompletedSets: st.todayCompletedSets,
+        history: st.history,
+        legChallengeHistory: st.legChallengeHistory,
+        legCompletedSteps: st.legCompletedSteps,
+        puttingHistory: st.puttingHistory,
+        weeklyGoal: st.weeklyGoal,
+        timerPreset: st.timerPreset,
+        botMessages: st.botMessages,
+        syncMeta: {
+          updatedAt: meta.updatedAt || Date.now(),
+          resetAt: meta.resetAt || 0,
+          deletedIds: pruneDeletedIds(meta.deletedIds),
+          sections: meta.sections
+        }
+      };
+    }
+
+    function stableDataFingerprint(st) {
+      if (!st || typeof st !== 'object') return '';
+      const meta = ensureSyncMeta(JSON.parse(JSON.stringify(st)));
+      const sortedDeleted = {};
+      Object.keys(meta.deletedIds).sort().forEach(k => { sortedDeleted[k] = meta.deletedIds[k]; });
+      return JSON.stringify({
+        exercises: st.exercises || [],
+        todayCompletedSets: st.todayCompletedSets || {},
+        history: st.history || [],
+        legChallengeHistory: st.legChallengeHistory || [],
+        legCompletedSteps: st.legCompletedSteps || {},
+        puttingHistory: st.puttingHistory || [],
+        weeklyGoal: st.weeklyGoal ?? 3,
+        timerPreset: st.timerPreset ?? 120,
+        botMessages: st.botMessages || [],
+        resetAt: meta.resetAt || 0,
+        deletedIds: sortedDeleted
+      });
+    }
+
+    function hasSyncedDataDiff(a, b) {
+      return stableDataFingerprint(a) !== stableDataFingerprint(b);
+    }
+
+    function renderVisibleAfterSync() {
+      renderStats();
+      renderExercises();
+      if (state.activeTab === 'progress') renderProgress();
+      else if (state.activeTab === 'legs') renderLegChallenge();
+      else if (state.activeTab === 'putting') renderPutting();
+      else if (state.activeTab === 'bot') renderBotMessages();
+    }
+
+    async function firestoreFetchWithAuth(url, init = {}) {
+      let token = await ensureValidIdToken();
+      if (!token) return null;
+      const makeReq = (tok) => fetch(url, {
+        ...init,
+        headers: {
+          ...(init.headers || {}),
+          Authorization: `Bearer ${tok}`
+        }
+      });
+      let res = await makeReq(token);
+      if (res.status === 401) {
+        token = await ensureValidIdToken({ forceRefresh: true });
+        if (!token) return null;
+        res = await makeReq(token);
+      }
+      return res;
+    }
+
     async function initFirebaseSync() {
       firebaseCfg = getSyncConfig();
+      if (!firebaseCfg || !firebaseCfg.projectId || !firebaseCfg.apiKey) {
+        const autoCfg = await autoLoadHostingFirebaseConfig();
+        if (autoCfg) {
+          firebaseCfg = autoCfg;
+          try {
+            localStorage.setItem(SYNC_CFG_KEY, JSON.stringify(firebaseCfg));
+          } catch (e) {}
+        }
+      }
+
       const projInput = document.getElementById('sync-project-input');
       const keyInput = document.getElementById('sync-key-input');
       if (firebaseCfg && firebaseCfg.projectId && firebaseCfg.apiKey) {
@@ -2907,6 +3499,9 @@
         projInput.value = DEFAULT_FIREBASE_PROJECT_ID;
       }
       firebaseAuth = getSavedAuth();
+      if (firebaseAuth && firebaseAuth.uid && isCloudDirty()) {
+        syncStatus = navigator.onLine === false ? 'offline' : 'pending';
+      }
       updateSyncUI();
 
       // Complete mobile Google redirect sign-in if returning from Google OAuth
@@ -2919,6 +3514,7 @@
       if (pendingRedirect && firebaseCfg && firebaseCfg.projectId && firebaseCfg.apiKey) {
         try {
           const { authMod, auth } = await ensureFirebaseWebAuth();
+          await waitForSdkAuthReady(auth);
           const result = await authMod.getRedirectResult(auth);
           const redirectUser = (result && result.user) || auth.currentUser;
           if (redirectUser) {
@@ -2931,87 +3527,272 @@
           showSyncFeedback(formatGoogleAuthError(err), true);
         }
       } else if (firebaseCfg && firebaseCfg.projectId && firebaseCfg.apiKey) {
-        preloadFirebaseWebAuth();
+        // Preload Firebase Web Auth and recover an existing Google session if localStorage auth was cleared
+        ensureFirebaseWebAuth().then(async ({ auth }) => {
+          await waitForSdkAuthReady(auth);
+          if (!firebaseAuth && auth.currentUser) {
+            await applySdkAuthUser(auth.currentUser);
+          }
+        }).catch(() => {});
       }
 
       if (firebaseCfg && firebaseAuth) {
-        await pullFromCloud();
+        await syncWithCloud({ reason: 'init' });
       }
     }
 
-    async function pullFromCloud() {
-      if (!firebaseCfg || !firebaseAuth) return;
-      const token = await ensureValidIdToken();
-      if (!token) return;
+    async function runSyncWithCloud({ manual = false, keepalive = false } = {}) {
+      if (!firebaseCfg || !firebaseAuth || !firebaseAuth.uid) {
+        updateSyncUI();
+        return { ok: false, skipped: true };
+      }
+      if (navigator.onLine === false) {
+        syncStatus = 'offline';
+        lastSyncError = 'Offline — saved locally and will sync when back online.';
+        updateSyncUI();
+        if (manual) {
+          showSyncFeedback(lastSyncError, true);
+          showToast('Offline — changes will sync when back online');
+        }
+        return { ok: false, offline: true };
+      }
+
+      syncStatus = 'syncing';
+      updateSyncUI();
+
       const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseCfg.projectId)}/databases/(default)/documents/workout_profiles/${encodeURIComponent(firebaseAuth.uid)}`;
+      const startMutationGen = localMutationCounter;
+
       try {
-        const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-        if (res.status === 404) {
-          await pushToCloud();
-          return;
+        // 1. Always pull latest remote doc first so we merge instead of blindly overwriting
+        const getRes = await firestoreFetchWithAuth(url, { method: 'GET', cache: 'no-store' });
+        if (!getRes) {
+          if (manual) showToast(lastSyncError || 'Please sign in again to sync');
+          return { ok: false };
         }
-        const doc = await res.json();
-        if (!res.ok) {
-          showSyncFeedback(doc.error ? doc.error.message : 'Could not load cloud data.', true);
-          return;
+
+        let remoteState = null;
+        let remoteUpdatedAtMs = 0;
+        let remoteMissing = false;
+
+        if (getRes.status === 404) {
+          remoteMissing = true;
+        } else {
+          const doc = await getRes.json().catch(() => ({}));
+          if (!getRes.ok) {
+            const msg = doc?.error?.message || `Could not load cloud data (HTTP ${getRes.status}).`;
+            syncStatus = getRes.status === 401 ? 'auth-error' : 'error';
+            lastSyncError = msg;
+            showSyncFeedback(msg, true);
+            updateSyncUI();
+            if (manual || getRes.status === 403) showToast(`Sync failed: ${msg}`);
+            return { ok: false, error: msg };
+          }
+          if (doc.fields && doc.fields.stateJson && doc.fields.stateJson.stringValue) {
+            try {
+              remoteState = JSON.parse(doc.fields.stateJson.stringValue);
+            } catch (e) {
+              remoteState = null;
+            }
+          }
+          const rawTs = (doc.fields && doc.fields.updatedAt && doc.fields.updatedAt.stringValue) || doc.updateTime || '';
+          const parsedTs = rawTs ? Date.parse(rawTs) : 0;
+          remoteUpdatedAtMs = Number.isFinite(parsedTs) ? parsedTs : 0;
         }
-        if (doc.fields && doc.fields.stateJson && doc.fields.stateJson.stringValue) {
-          const parsed = JSON.parse(doc.fields.stateJson.stringValue);
-          state = { ...state, ...parsed };
-          normalizeExercises(state.exercises);
+
+        // 2. Merge remote with the LIVE local state (in case user edited while GET was in flight)
+        let pulledChanges = false;
+        let needsPush = remoteMissing || isCloudDirty();
+
+        if (remoteState) {
+          const merged = mergeStates(state, remoteState, remoteUpdatedAtMs);
+          pulledChanges = hasSyncedDataDiff(merged, state);
+          if (!needsPush) {
+            needsPush = hasSyncedDataDiff(merged, remoteState);
+          }
+
+          state = merged;
           if (!timerInterval && !timerAlarmActive && !timerPausedMidRun && Number.isFinite(state.timerPreset)) {
             timerPreset = Math.max(1, Math.min(5999, Math.round(state.timerPreset)));
             timerSeconds = timerPreset;
             updateTimerUI();
           }
-          saveState(true);
-          renderStats();
-          renderExercises();
-          if (state.activeTab === 'legs') renderLegChallenge();
-          if (state.activeTab === 'putting') renderPutting();
-          if (state.activeTab === 'progress') renderProgress();
-          const ts = doc.fields.updatedAt ? doc.fields.updatedAt.stringValue : Date.now();
-          document.getElementById('sync-last-time').textContent = 'Last synced: ' + new Date(ts).toLocaleTimeString();
+          saveState({ skipCloud: true });
+          if (pulledChanges) {
+            renderVisibleAfterSync();
+          }
         }
-      } catch (e) {}
-    }
 
-    async function pushToCloud() {
-      if (!firebaseCfg || !firebaseAuth) return;
-      const token = await ensureValidIdToken();
-      if (!token) return;
-      const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(firebaseCfg.projectId)}/databases/(default)/documents/workout_profiles/${encodeURIComponent(firebaseAuth.uid)}`;
-      const nowISO = new Date().toISOString();
-      try {
-        const res = await fetch(url, {
-          method: 'PATCH',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
+        // 3. Push merged state back if local had additions/changes or cloud doc did not exist
+        let pushedChanges = false;
+        if (needsPush) {
+          const pushMutationGen = localMutationCounter;
+          const nowISO = new Date().toISOString();
+          const payload = buildSyncedPayload(state);
+          const bodyStr = JSON.stringify({
             fields: {
-              stateJson: { stringValue: JSON.stringify(state) },
+              stateJson: { stringValue: JSON.stringify(payload) },
               updatedAt: { stringValue: nowISO }
             }
-          })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          showSyncFeedback(data.error ? data.error.message : 'Sync error.', true);
-        } else {
-          document.getElementById('sync-last-time').textContent = 'Last synced: ' + new Date().toLocaleTimeString();
+          });
+          const fetchOpts = {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: bodyStr
+          };
+          if (keepalive && bodyStr.length < 60000) {
+            fetchOpts.keepalive = true;
+          }
+
+          let patchRes;
+          try {
+            patchRes = await firestoreFetchWithAuth(url, fetchOpts);
+          } catch (keepaliveErr) {
+            if (fetchOpts.keepalive) {
+              delete fetchOpts.keepalive;
+              patchRes = await firestoreFetchWithAuth(url, fetchOpts);
+            } else {
+              throw keepaliveErr;
+            }
+          }
+
+          if (!patchRes) {
+            if (manual) showToast(lastSyncError || 'Please sign in again to sync');
+            return { ok: false };
+          }
+          const patchData = await patchRes.json().catch(() => ({}));
+          if (!patchRes.ok) {
+            const msg = patchData?.error?.message || `Sync upload failed (HTTP ${patchRes.status}).`;
+            syncStatus = patchRes.status === 401 ? 'auth-error' : 'error';
+            lastSyncError = msg;
+            setCloudDirty(true);
+            showSyncFeedback(msg, true);
+            updateSyncUI();
+            if (manual || patchRes.status === 403) showToast(`Sync failed: ${msg}`);
+            return { ok: false, error: msg };
+          }
+          pushedChanges = true;
+          if (localMutationCounter === pushMutationGen) {
+            setCloudDirty(false);
+          }
+        } else if (localMutationCounter === startMutationGen) {
+          setCloudDirty(false);
         }
-      } catch (e) {}
+
+        lastSyncedAt = Date.now();
+        lastBackgroundSyncAt = lastSyncedAt;
+        lastSyncError = '';
+        syncStatus = isCloudDirty() ? 'pending' : 'synced';
+        updateSyncUI();
+        return { ok: true, pulled: pulledChanges, pushed: pushedChanges };
+      } catch (e) {
+        syncStatus = navigator.onLine === false ? 'offline' : 'error';
+        lastSyncError = navigator.onLine === false
+          ? 'Offline — saved locally and will sync when back online.'
+          : 'Network error during cloud sync. Changes are safe locally and will retry automatically.';
+        updateSyncUI();
+        if (manual) {
+          showSyncFeedback(lastSyncError, true);
+          showToast('Sync error — saved locally');
+        }
+        return { ok: false, error: lastSyncError };
+      }
     }
 
-    function scheduleCloudPush() {
+    function syncWithCloud(opts = {}) {
+      if (syncInFlightPromise) {
+        syncQueuedOpts = {
+          manual: Boolean((syncQueuedOpts && syncQueuedOpts.manual) || opts.manual),
+          keepalive: Boolean((syncQueuedOpts && syncQueuedOpts.keepalive) || opts.keepalive),
+          reason: opts.reason || (syncQueuedOpts && syncQueuedOpts.reason) || 'queued'
+        };
+        return syncInFlightPromise;
+      }
+
+      const runLoop = async () => {
+        let nextOpts = opts;
+        let lastResult = { ok: false };
+        while (nextOpts) {
+          const currentOpts = nextOpts;
+          syncQueuedOpts = null;
+          lastResult = await runSyncWithCloud(currentOpts);
+          nextOpts = syncQueuedOpts;
+        }
+        return lastResult;
+      };
+
+      syncInFlightPromise = runLoop().finally(() => {
+        syncInFlightPromise = null;
+      });
+      return syncInFlightPromise;
+    }
+
+    // Preserve backward-compatible helpers for any direct callers
+    function pullFromCloud() {
+      return syncWithCloud({ reason: 'pull' });
+    }
+
+    function pushToCloud(opts = {}) {
+      return syncWithCloud({ ...opts, reason: 'push' });
+    }
+
+    function scheduleCloudPush({ immediate = false } = {}) {
       if (!firebaseCfg || !firebaseAuth) return;
       clearTimeout(cloudPushTimer);
+      cloudPushTimer = null;
+      if (immediate) {
+        syncWithCloud({ reason: 'immediate-save' });
+        return;
+      }
       cloudPushTimer = setTimeout(() => {
-        pushToCloud();
-      }, 800);
+        cloudPushTimer = null;
+        syncWithCloud({ reason: 'debounced-save' });
+      }, 600);
     }
+
+    function maybeBackgroundSync(reason, force = false) {
+      if (!firebaseCfg || !firebaseAuth || !firebaseAuth.uid) return;
+      if (navigator.onLine === false) return;
+      const now = Date.now();
+      if (!force && !isCloudDirty() && (now - lastBackgroundSyncAt) < 5000) {
+        return;
+      }
+      syncWithCloud({ reason });
+    }
+
+    function flushPendingSync(reason) {
+      if (!firebaseCfg || !firebaseAuth || !firebaseAuth.uid) return;
+      if (cloudPushTimer || isCloudDirty()) {
+        clearTimeout(cloudPushTimer);
+        cloudPushTimer = null;
+        syncWithCloud({ keepalive: true, reason });
+      }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        maybeBackgroundSync('visible');
+      } else if (document.visibilityState === 'hidden') {
+        flushPendingSync('hidden');
+      }
+    });
+    window.addEventListener('focus', () => maybeBackgroundSync('focus'));
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) maybeBackgroundSync('pageshow', true);
+    });
+    window.addEventListener('pagehide', () => flushPendingSync('pagehide'));
+    window.addEventListener('online', () => maybeBackgroundSync('online', true));
+    window.addEventListener('offline', () => {
+      if (firebaseAuth && firebaseAuth.uid) {
+        syncStatus = 'offline';
+        updateSyncUI();
+      }
+    });
+    setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        maybeBackgroundSync('interval');
+      }
+    }, 60000);
 
     async function handleGoogleSignIn() {
       if (window.location && window.location.protocol === 'file:') {
@@ -3037,9 +3818,11 @@
         provider.setCustomParameters({ prompt: 'select_account' });
         try {
           const cred = await authMod.signInWithPopup(auth, provider);
-          await applySdkAuthUser(cred.user);
-          showSyncFeedback('Signed in with Google and synced!');
-          showToast('Signed in with Google!');
+          const syncRes = await applySdkAuthUser(cred.user);
+          if (syncRes && syncRes.ok) {
+            showSyncFeedback('Signed in with Google and synced!');
+            showToast('Signed in with Google!');
+          }
         } catch (err) {
           if (
             err?.code === 'auth/popup-blocked' ||
@@ -3082,15 +3865,15 @@
           email: data.email,
           idToken: data.idToken,
           refreshToken: data.refreshToken,
-          expiresAt: Date.now() + (parseInt(data.expiresIn || '3600', 10) * 1000)
+          expiresAt: Date.now() + (parseInt(data.expiresIn || '3600', 10) * 1000),
+          provider: 'password'
         });
+        syncStatus = 'idle';
+        lastSyncError = '';
         updateSyncUI();
-        if (mode === 'signup') {
-          await pushToCloud();
-          showSyncFeedback('Account created & workouts synced!');
-        } else {
-          await pullFromCloud();
-          showSyncFeedback('Signed in and synced!');
+        const syncRes = await syncWithCloud({ manual: true, reason: mode });
+        if (syncRes && syncRes.ok) {
+          showSyncFeedback(mode === 'signup' ? 'Account created & workouts synced!' : 'Signed in and synced!');
         }
       } catch (e) {
         showSyncFeedback('Network error during authentication.', true);
@@ -3101,6 +3884,7 @@
       document.getElementById('sync-modal').classList.remove('hidden');
       document.getElementById('sync-modal').classList.add('flex');
       preloadFirebaseWebAuth();
+      updateSyncUI();
     });
     document.getElementById('close-sync-modal-btn').addEventListener('click', () => {
       document.getElementById('sync-modal').classList.add('hidden');
@@ -3126,17 +3910,36 @@
     document.getElementById('sync-signup-btn').addEventListener('click', () => handleFirebaseAuth('signup'));
 
     document.getElementById('sync-signout-btn').addEventListener('click', async () => {
+      clearTimeout(cloudPushTimer);
+      cloudPushTimer = null;
       if (firebaseSdk && firebaseSdkAuth) {
         try { await firebaseSdk.authMod.signOut(firebaseSdkAuth); } catch (e) {}
       }
       saveAuth(null);
+      syncStatus = 'idle';
+      lastSyncedAt = 0;
+      lastSyncError = '';
       updateSyncUI();
       showSyncFeedback('Signed out. Local data remains on this device.');
     });
 
     document.getElementById('sync-now-btn').addEventListener('click', async () => {
-      await pushToCloud();
-      showToast('Synced to Firebase!');
+      const res = await syncWithCloud({ manual: true, reason: 'manual' });
+      if (res && res.ok) {
+        if (res.pulled && res.pushed) {
+          showSyncFeedback('Merged & synced updates with Firebase!');
+          showToast('Merged & synced with Firebase!');
+        } else if (res.pulled) {
+          showSyncFeedback('Pulled latest updates from Firebase!');
+          showToast('Updated from Firebase!');
+        } else if (res.pushed) {
+          showSyncFeedback('Uploaded latest updates to Firebase!');
+          showToast('Synced to Firebase!');
+        } else {
+          showSyncFeedback('Already up to date with Firebase!');
+          showToast('Already up to date!');
+        }
+      }
     });
 
     // Init
