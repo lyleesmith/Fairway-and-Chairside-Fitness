@@ -483,7 +483,7 @@
           </div>
         </div>
 
-        <!-- Monthly Workout Consistency Calendar -->
+        <!-- Weekly & Monthly Workout Consistency Calendar -->
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
@@ -503,7 +503,7 @@
               <button id="workout-cal-today" type="button" class="hidden px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold text-slate-600">Today</button>
             </div>
           </div>
-          <div class="grid grid-cols-7 gap-1.5 sm:gap-2 mb-1.5 text-center">
+          <div class="grid grid-cols-[repeat(7,minmax(0,1fr))_3.1rem] sm:grid-cols-[repeat(7,minmax(0,1fr))_4.25rem] gap-1.5 sm:gap-2 mb-1.5 text-center">
             <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Sun</div>
             <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Mon</div>
             <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Tue</div>
@@ -511,11 +511,13 @@
             <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Thu</div>
             <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Fri</div>
             <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Sat</div>
+            <div class="text-[11px] font-bold uppercase tracking-wide text-teal-700">Week</div>
           </div>
-          <div id="consistency-grid" class="grid grid-cols-7 gap-1.5 sm:gap-2"></div>
+          <div id="consistency-grid" class="grid grid-cols-[repeat(7,minmax(0,1fr))_3.1rem] sm:grid-cols-[repeat(7,minmax(0,1fr))_4.25rem] gap-1.5 sm:gap-2"></div>
           <div class="flex flex-wrap items-center justify-end gap-3 mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500">
             <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-50 border border-slate-200 inline-block"></span> Rest</span>
             <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-teal-600 inline-block"></span> Logged</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-100 border border-emerald-300 inline-block"></span> Week Goal (3+)</span>
             <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-white border-2 border-amber-400 inline-block"></span> Today</span>
           </div>
         </div>
@@ -1554,11 +1556,9 @@
 
     function getWeekStartISO(dateObj) {
       const d = new Date(dateObj);
-      const day = d.getDay();
-      const diff = d.getDate() - day + (day === 0 ? -6 : 1); // Monday start
-      d.setDate(diff);
+      d.setDate(d.getDate() - d.getDay()); // Sunday start (Sun..Sat)
       d.setHours(0, 0, 0, 0);
-      return d.toISOString().slice(0, 10);
+      return getLocalYYYYMMDD(d);
     }
 
     function computeStats() {
@@ -1581,7 +1581,7 @@
         cursor.setDate(cursor.getDate() - 7);
       }
       while (true) {
-        const key = cursor.toISOString().slice(0, 10);
+        const key = getLocalYYYYMMDD(cursor);
         if ((weekCounts[key] || 0) >= state.weeklyGoal) {
           streak++;
           cursor.setDate(cursor.getDate() - 7);
@@ -1746,7 +1746,7 @@
       for (let i = 5; i >= 0; i--) {
         const d = new Date(thisWk);
         d.setDate(d.getDate() - i * 7);
-        const iso = d.toISOString().slice(0, 10);
+        const iso = getLocalYYYYMMDD(d);
         weekLabels.push(d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }));
         weekData.push(weekCounts[iso] || 0);
       }
@@ -2734,6 +2734,7 @@
       const now = new Date();
       const todayISO = getLocalYYYYMMDD(now);
       const isCurrentMonth = workoutCalYear === now.getFullYear() && workoutCalMonth === now.getMonth();
+      const weeklyGoal = state.weeklyGoal || 3;
 
       const monthDate = new Date(workoutCalYear, workoutCalMonth, 1);
       const monthLabel = monthDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
@@ -2743,7 +2744,7 @@
       const todayBtn = document.getElementById('workout-cal-today');
       if (todayBtn) todayBtn.classList.toggle('hidden', isCurrentMonth);
 
-      // Group logged workouts by local YYYY-MM-DD
+      // Group logged workouts by local YYYY-MM-DD across ALL months (so spillover week days count too)
       const sessionsByDate = new Map();
       (state.history || []).forEach(sess => {
         if (!sess || !sess.dateISO) return;
@@ -2753,68 +2754,120 @@
         sessionsByDate.get(key).push(sess);
       });
 
-      const firstWeekday = monthDate.getDay(); // 0 = Sun (far left) .. 6 = Sat (far right)
-      const daysInMonth = new Date(workoutCalYear, workoutCalMonth + 1, 0).getDate();
-      const totalCells = Math.ceil((firstWeekday + daysInMonth) / 7) * 7;
+      // Build complete Sun..Sat weeks covering the entire viewed month (including leading/trailing spillover days)
+      const firstOfMonth = new Date(workoutCalYear, workoutCalMonth, 1);
+      const lastOfMonth = new Date(workoutCalYear, workoutCalMonth + 1, 0);
+      const gridStart = new Date(firstOfMonth);
+      gridStart.setDate(firstOfMonth.getDate() - firstOfMonth.getDay()); // Sunday on or before the 1st
+      const gridEnd = new Date(lastOfMonth);
+      gridEnd.setDate(lastOfMonth.getDate() + (6 - lastOfMonth.getDay())); // Saturday on or after the last day
 
       const cells = [];
-      let monthLoggedDays = 0;
-      let monthSessionsCount = 0;
+      let totalWeeksShown = 0;
+      let weeksHitGoal = 0;
+      let totalWorkoutsInShownWeeks = 0;
 
-      for (let i = 0; i < totalCells; i++) {
-        const dayNum = i - firstWeekday + 1;
-        if (dayNum < 1 || dayNum > daysInMonth) {
-          cells.push(`<div class="h-11 rounded-xl bg-slate-50/40 border border-transparent" aria-hidden="true"></div>`);
-          continue;
+      const weekCursor = new Date(gridStart);
+      while (weekCursor <= gridEnd) {
+        totalWeeksShown++;
+        let weekSessions = 0;
+        const weekStartDate = new Date(weekCursor);
+        const weekEndDate = new Date(weekCursor);
+        weekEndDate.setDate(weekEndDate.getDate() + 6);
+        const weekStartISO = getLocalYYYYMMDD(weekStartDate);
+        const weekEndISO = getLocalYYYYMMDD(weekEndDate);
+        const isCurrentWeek = todayISO >= weekStartISO && todayISO <= weekEndISO;
+        const isFutureWeek = weekStartISO > todayISO;
+
+        for (let dow = 0; dow < 7; dow++) {
+          const cellDate = new Date(weekCursor);
+          cellDate.setDate(weekCursor.getDate() + dow);
+          const iso = getLocalYYYYMMDD(cellDate);
+          const dayNum = cellDate.getDate();
+          const inViewedMonth = cellDate.getMonth() === workoutCalMonth && cellDate.getFullYear() === workoutCalYear;
+          const daySessions = sessionsByDate.get(iso) || [];
+          const hit = daySessions.length > 0;
+          const isToday = iso === todayISO;
+          const isFuture = iso > todayISO;
+
+          weekSessions += daySessions.length;
+
+          const fullDateLabel = cellDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+          let tooltip = fullDateLabel;
+          if (hit) {
+            const exNames = daySessions
+              .flatMap(s => (s.exercisesSnapshot || []).map(e => e.name))
+              .filter(Boolean);
+            const uniquePreview = [...new Set(exNames)].slice(0, 4).join(', ');
+            tooltip = `${fullDateLabel} — ${daySessions.length} workout${daySessions.length === 1 ? '' : 's'}${uniquePreview ? ': ' + uniquePreview : ''}`;
+          } else if (isToday) {
+            tooltip = `${fullDateLabel} (Today)`;
+          }
+
+          let baseStyle;
+          if (hit) {
+            baseStyle = inViewedMonth
+              ? 'bg-teal-600 text-white border-teal-700 font-bold shadow-xs'
+              : 'bg-teal-600/85 text-white border-teal-700/80 font-bold';
+          } else if (!inViewedMonth) {
+            baseStyle = isFuture
+              ? 'bg-slate-50/40 text-slate-300 border-slate-100 border-dashed font-medium'
+              : 'bg-slate-50/70 text-slate-400 border-slate-200/80 border-dashed font-medium';
+          } else if (isFuture) {
+            baseStyle = 'bg-white text-slate-300 border-slate-100 font-medium';
+          } else {
+            baseStyle = 'bg-slate-50 text-slate-600 border-slate-200 font-medium';
+          }
+          const todayRing = isToday ? ' ring-2 ring-amber-400 ring-offset-1' : '';
+          const showMonthTag = !inViewedMonth || dayNum === 1;
+          const shortMo = cellDate.toLocaleDateString(undefined, { month: 'short' });
+
+          cells.push(`
+            <div class="relative h-12 rounded-xl flex flex-col items-center justify-center text-xs border transition-colors ${baseStyle}${todayRing}" title="${tooltip.replace(/"/g, '&quot;')}">
+              ${showMonthTag ? `<span class="text-[9px] leading-none uppercase tracking-tight ${hit ? 'text-teal-100' : 'text-slate-400'}">${shortMo}</span>` : ''}
+              <span class="leading-tight">${dayNum}</span>
+              ${daySessions.length > 1 ? `<span class="text-[9px] leading-none font-bold text-teal-100">${daySessions.length}×</span>` : ''}
+            </div>
+          `);
         }
 
-        const cellDate = new Date(workoutCalYear, workoutCalMonth, dayNum);
-        const iso = getLocalYYYYMMDD(cellDate);
-        const daySessions = sessionsByDate.get(iso) || [];
-        const hit = daySessions.length > 0;
-        const isToday = iso === todayISO;
-        const isFuture = iso > todayISO;
+        totalWorkoutsInShownWeeks += weekSessions;
+        const metGoal = weekSessions >= weeklyGoal;
+        if (metGoal) weeksHitGoal++;
 
-        if (hit) {
-          monthLoggedDays++;
-          monthSessionsCount += daySessions.length;
+        const rangeLabel = `${weekStartDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${weekEndDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+        const weekTooltip = `${rangeLabel}: ${weekSessions} / ${weeklyGoal} workout${weekSessions === 1 ? '' : 's'}${metGoal ? ' (Weekly goal met!)' : ''}`;
+
+        let weekCellStyle;
+        let weekSubLabel = '';
+        if (metGoal) {
+          weekCellStyle = 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold';
+          weekSubLabel = 'Goal';
+        } else if (isFutureWeek && weekSessions === 0) {
+          weekCellStyle = 'bg-white text-slate-300 border-slate-100 font-medium';
+        } else if (weekSessions > 0) {
+          weekCellStyle = 'bg-teal-50/70 text-teal-800 border-teal-200 font-bold';
+          weekSubLabel = isCurrentWeek ? 'Now' : '';
+        } else {
+          weekCellStyle = 'bg-slate-50 text-slate-400 border-slate-200 font-semibold';
+          weekSubLabel = isCurrentWeek ? 'Now' : '';
         }
-
-        const fullDateLabel = cellDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-        let tooltip = fullDateLabel;
-        if (hit) {
-          const exNames = daySessions
-            .flatMap(s => (s.exercisesSnapshot || []).map(e => e.name))
-            .filter(Boolean);
-          const uniquePreview = [...new Set(exNames)].slice(0, 4).join(', ');
-          tooltip = `${fullDateLabel} — ${daySessions.length} workout${daySessions.length === 1 ? '' : 's'}${uniquePreview ? ': ' + uniquePreview : ''}`;
-        } else if (isToday) {
-          tooltip = `${fullDateLabel} (Today)`;
-        }
-
-        const baseStyle = hit
-          ? 'bg-teal-600 text-white border-teal-700 font-bold shadow-xs'
-          : isFuture
-          ? 'bg-white text-slate-300 border-slate-100 font-medium'
-          : 'bg-slate-50 text-slate-600 border-slate-200 font-medium';
-        const todayRing = isToday ? ' ring-2 ring-amber-400 ring-offset-1' : '';
 
         cells.push(`
-          <div class="relative h-11 rounded-xl flex flex-col items-center justify-center text-xs border transition-colors ${baseStyle}${todayRing}" title="${tooltip.replace(/"/g, '&quot;')}">
-            <span>${dayNum}</span>
-            ${daySessions.length > 1 ? `<span class="text-[9px] leading-none font-bold text-teal-100 mt-0.5">${daySessions.length}×</span>` : ''}
+          <div class="h-12 rounded-xl flex flex-col items-center justify-center border text-center px-1 ${weekCellStyle}${isCurrentWeek && !metGoal ? ' ring-1 ring-amber-300' : ''}" title="${weekTooltip.replace(/"/g, '&quot;')}">
+            <span class="text-xs leading-tight tabular-nums">${isFutureWeek && weekSessions === 0 ? '—' : `${weekSessions}/${weeklyGoal}`}</span>
+            ${weekSubLabel ? `<span class="text-[9px] leading-none uppercase tracking-wide ${metGoal ? 'text-emerald-700' : 'text-slate-500'} mt-0.5">${weekSubLabel}</span>` : ''}
           </div>
         `);
+
+        weekCursor.setDate(weekCursor.getDate() + 7);
       }
 
       grid.innerHTML = cells.join('');
 
       const summaryEl = document.getElementById('workout-cal-summary');
       if (summaryEl) {
-        const shortMonth = monthDate.toLocaleDateString(undefined, { month: 'short' });
-        summaryEl.textContent = monthSessionsCount === 0
-          ? `No workouts logged in ${shortMonth} yet`
-          : `${monthSessionsCount} workout${monthSessionsCount === 1 ? '' : 's'} across ${monthLoggedDays} day${monthLoggedDays === 1 ? '' : 's'} in ${shortMonth}`;
+        summaryEl.textContent = `Complete Sun–Sat weeks • ${weeksHitGoal} of ${totalWeeksShown} week${totalWeeksShown === 1 ? '' : 's'} hit ${weeklyGoal}+ goal (${totalWorkoutsInShownWeeks} total workout${totalWorkoutsInShownWeeks === 1 ? '' : 's'})`;
       }
     }
 
