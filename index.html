@@ -279,7 +279,7 @@
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
           <input id="leg-count-weekly" type="checkbox" checked class="rounded border-slate-300 text-teal-700 focus:ring-teal-600" />
-          <span>Also count saved attempts toward my 3+ workouts/week goal</span>
+          <span>Count toward 3+ workouts/week goal (combines with same-day exercises as 1 workout)</span>
         </label>
         <div class="flex items-center gap-3">
           <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
@@ -1911,12 +1911,82 @@
       return getLocalYYYYMMDD(d);
     }
 
+    function getSessionDateKey(sess) {
+      if (!sess || !sess.dateISO) return '';
+      const d = new Date(sess.dateISO);
+      return Number.isFinite(d.getTime()) ? getLocalYYYYMMDD(d) : String(sess.dateISO).slice(0, 10);
+    }
+
+    function logOrMergeDailyWorkout(pickedDate, newSnapshots, { isLegOnly = false } = {}) {
+      const nowMs = Date.now();
+      const entryDateISO = `${pickedDate}T12:00:00`;
+      const sameDayEntries = (state.history || []).filter(h => getSessionDateKey(h) === pickedDate);
+
+      if (sameDayEntries.length === 0) {
+        const entry = {
+          id: 'sess_' + nowMs,
+          createdAt: nowMs,
+          dateISO: entryDateISO,
+          completedCount: isLegOnly ? 6 : newSnapshots.length,
+          totalCount: isLegOnly ? 6 : Math.max(state.exercises.length, newSnapshots.length),
+          exercisesSnapshot: newSnapshots
+        };
+        state.history.push(entry);
+        state.history.sort((a, b) => new Date(b.dateISO) - new Date(a.dateISO));
+        return { merged: false, entry };
+      }
+
+      const combinedMap = new Map();
+      const addSnap = (snap) => {
+        if (!snap || !snap.name) return;
+        const key = snap.id || snap.name;
+        const prev = combinedMap.get(key);
+        if (!prev) {
+          combinedMap.set(key, { ...snap });
+        } else {
+          combinedMap.set(key, {
+            ...prev,
+            ...snap,
+            setsDone: Math.max(prev.setsDone || 0, snap.setsDone || 0)
+          });
+        }
+      };
+
+      sameDayEntries.forEach(old => {
+        (old.exercisesSnapshot || []).forEach(addSnap);
+        if (old.id) recordDeletion(old.id, nowMs);
+      });
+      newSnapshots.forEach(addSnap);
+
+      const mergedSnapshots = Array.from(combinedMap.values());
+      const hasRegularExercise = mergedSnapshots.some(s => s.id !== 'leg-75');
+      const combinedEntry = {
+        id: 'sess_' + nowMs,
+        createdAt: nowMs,
+        dateISO: entryDateISO,
+        completedCount: hasRegularExercise ? mergedSnapshots.length : 6,
+        totalCount: hasRegularExercise ? Math.max(state.exercises.length, mergedSnapshots.length) : 6,
+        exercisesSnapshot: mergedSnapshots
+      };
+
+      state.history = (state.history || []).filter(h => getSessionDateKey(h) !== pickedDate);
+      state.history.push(combinedEntry);
+      state.history.sort((a, b) => new Date(b.dateISO) - new Date(a.dateISO));
+      return { merged: true, entry: combinedEntry };
+    }
+
     function computeStats() {
       const now = new Date();
       const thisWeekISO = getWeekStartISO(now);
+      const uniqueDates = new Set();
+      (state.history || []).forEach(item => {
+        const key = getSessionDateKey(item);
+        if (key) uniqueDates.add(key);
+      });
+
       const weekCounts = {};
-      state.history.forEach(item => {
-        const wk = getWeekStartISO(new Date(item.dateISO));
+      uniqueDates.forEach(dateKey => {
+        const wk = getWeekStartISO(new Date(dateKey + 'T12:00:00'));
         weekCounts[wk] = (weekCounts[wk] || 0) + 1;
       });
       const thisWeekCount = weekCounts[thisWeekISO] || 0;
@@ -1942,7 +2012,7 @@
 
       return {
         thisWeekCount,
-        totalSessions: state.history.length,
+        totalSessions: uniqueDates.size,
         streak,
         weekCounts
       };
@@ -2434,30 +2504,22 @@
         return;
       }
       const pickedDate = document.getElementById('workout-date-input').value || getLocalYYYYMMDD();
-      const entryDateISO = `${pickedDate}T12:00:00`;
-      const nowMs = Date.now();
-      const entry = {
-        id: 'sess_' + nowMs,
-        createdAt: nowMs,
-        dateISO: entryDateISO,
-        completedCount: completed.length,
-        totalCount: state.exercises.length,
-        exercisesSnapshot: completed.map(ex => ({
-          id: ex.id,
-          name: ex.name,
-          weight: ex.weight,
-          durationSec: isTimeAdjustableExercise(ex) ? (ex.durationSec || 60) : 0,
-          setsDone: (state.todayCompletedSets[ex.id] || []).filter(Boolean).length
-        }))
-      };
-      state.history.push(entry);
-      state.history.sort((a, b) => new Date(b.dateISO) - new Date(a.dateISO));
+      const snapshots = completed.map(ex => ({
+        id: ex.id,
+        name: ex.name,
+        weight: ex.weight,
+        durationSec: isTimeAdjustableExercise(ex) ? (ex.durationSec || 60) : 0,
+        setsDone: (state.todayCompletedSets[ex.id] || []).filter(Boolean).length
+      }));
+      const { merged } = logOrMergeDailyWorkout(pickedDate, snapshots, { isLegOnly: false });
       state.todayCompletedSets = {};
       document.getElementById('workout-date-input').value = getLocalYYYYMMDD();
       saveState({ sections: 'todayCompletedSets', immediate: true });
       renderStats();
       renderExercises();
-      showToast(`Workout logged for ${pickedDate}!`);
+      showToast(merged
+        ? `Combined into your ${pickedDate} workout (counts as 1 workout)!`
+        : `Workout logged for ${pickedDate}!`);
     });
 
     document.getElementById('reset-today-btn').addEventListener('click', () => {
@@ -2817,16 +2879,14 @@
         seconds: swSeconds
       });
       state.legChallengeHistory.sort((a, b) => new Date(b.dateISO) - new Date(a.dateISO));
+      let combinedIntoWorkout = false;
       if (document.getElementById('leg-count-weekly').checked) {
-        state.history.push({
-          id: 'sess_' + nowMs,
-          createdAt: nowMs,
-          dateISO: nowISO,
-          completedCount: 6,
-          totalCount: 6,
-          exercisesSnapshot: [{ id: 'leg-75', name: `75-Rep Leg Challenge (${formatTime(swSeconds)})`, weight: 0, setsDone: 1 }]
-        });
-        state.history.sort((a, b) => new Date(b.dateISO) - new Date(a.dateISO));
+        const res = logOrMergeDailyWorkout(
+          pickedDate,
+          [{ id: 'leg-75', name: `75-Rep Leg Challenge (${formatTime(swSeconds)})`, weight: 0, setsDone: 1 }],
+          { isLegOnly: true }
+        );
+        combinedIntoWorkout = res.merged;
       }
       document.getElementById('leg-date-input').value = getLocalYYYYMMDD();
       const savedTime = formatTime(swSeconds);
@@ -2835,7 +2895,9 @@
       saveState({ sections: 'legCompletedSteps', immediate: true });
       renderStats();
       renderLegChallenge();
-      showToast(`Saved 75-Rep Leg Challenge: ${savedTime}!`);
+      showToast(combinedIntoWorkout
+        ? `Saved 75-Rep Legs (${savedTime}) — combined into ${pickedDate} workout!`
+        : `Saved 75-Rep Leg Challenge: ${savedTime}!`);
     });
 
     document.getElementById('leg-circuit-list').addEventListener('click', e => {
@@ -3352,7 +3414,7 @@
           const isToday = iso === todayISO;
           const isFuture = iso > todayISO;
 
-          weekSessions += daySessions.length;
+          if (hit) weekSessions += 1;
 
           const fullDateLabel = cellDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
           let tooltip = fullDateLabel;
@@ -3360,8 +3422,8 @@
             const exNames = daySessions
               .flatMap(s => (s.exercisesSnapshot || []).map(e => e.name))
               .filter(Boolean);
-            const uniquePreview = [...new Set(exNames)].slice(0, 4).join(', ');
-            tooltip = `${fullDateLabel} — ${daySessions.length} workout${daySessions.length === 1 ? '' : 's'}${uniquePreview ? ': ' + uniquePreview : ''}`;
+            const uniquePreview = [...new Set(exNames)].slice(0, 5).join(', ');
+            tooltip = `${fullDateLabel} — Workout logged${uniquePreview ? ': ' + uniquePreview : ''}`;
           } else if (isToday) {
             tooltip = `${fullDateLabel} (Today)`;
           }
@@ -3388,7 +3450,6 @@
             <div class="relative h-12 rounded-xl flex flex-col items-center justify-center text-xs border transition-colors ${baseStyle}${todayRing}" title="${tooltip.replace(/"/g, '&quot;')}">
               ${showMonthTag ? `<span class="text-[9px] leading-none uppercase tracking-tight ${hit ? 'text-teal-100' : 'text-slate-400'}">${shortMo}</span>` : ''}
               <span class="leading-tight">${dayNum}</span>
-              ${daySessions.length > 1 ? `<span class="text-[9px] leading-none font-bold text-teal-100">${daySessions.length}×</span>` : ''}
             </div>
           `);
         }
