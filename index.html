@@ -462,7 +462,7 @@
 
         <!-- Workout Charts Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm min-w-0 overflow-hidden">
             <div class="flex items-center justify-between mb-3">
               <h4 class="text-sm font-semibold text-slate-900">Weekly Workouts (Goal: 3+)</h4>
               <span class="text-xs text-slate-500">Last 6 weeks</span>
@@ -472,10 +472,10 @@
             </div>
           </div>
 
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-            <div class="flex items-center justify-between mb-3 gap-2">
-              <h4 class="text-sm font-semibold text-slate-900">Weight Progression (lbs)</h4>
-              <select id="chart-exercise-select" class="text-xs border border-slate-300 rounded-lg px-2 py-1 bg-white text-slate-700"></select>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm min-w-0 overflow-hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-3 gap-2">
+              <h4 class="text-sm font-semibold text-slate-900 shrink-0">Weight Progression (lbs)</h4>
+              <select id="chart-exercise-select" class="w-full sm:w-auto sm:max-w-[230px] min-w-0 max-w-full truncate text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700"></select>
             </div>
             <div class="relative h-72">
               <canvas id="weightChart"></canvas>
