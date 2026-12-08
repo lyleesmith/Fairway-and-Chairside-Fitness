@@ -406,13 +406,42 @@
         </div>
       </div>
 
-      <!-- 28-Day Putting Consistency -->
+      <!-- Putting Consistency Calendar -->
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="text-sm font-semibold text-slate-900">28-Day Daily Putting Streak</h3>
-          <span class="text-xs text-slate-500">Independent of 3x/wk gym goal</span>
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Putting Consistency Calendar</h3>
+            <p id="putting-cal-summary" class="text-[11px] text-slate-500 mt-0.5">Independent of 3x/wk gym goal</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1 bg-slate-100 rounded-xl p-1">
+              <button id="putting-cal-prev" type="button" class="p-1 rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 transition-colors" title="Previous month" aria-label="Previous month">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <span id="putting-cal-month-label" class="text-xs font-bold text-slate-800 px-2 min-w-[116px] text-center"></span>
+              <button id="putting-cal-next" type="button" class="p-1 rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 transition-colors" title="Next month" aria-label="Next month">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <button id="putting-cal-today" type="button" class="hidden px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold text-slate-600">Today</button>
+          </div>
         </div>
-        <div id="putting-grid" class="grid grid-cols-7 gap-2"></div>
+        <div class="grid grid-cols-[repeat(7,minmax(0,1fr))_3.1rem] sm:grid-cols-[repeat(7,minmax(0,1fr))_4.25rem] gap-1.5 sm:gap-2 mb-1.5 text-center">
+          <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Sun</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Mon</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Tue</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Wed</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Thu</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Fri</div>
+          <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Sat</div>
+          <div class="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Week</div>
+        </div>
+        <div id="putting-grid" class="grid grid-cols-[repeat(7,minmax(0,1fr))_3.1rem] sm:grid-cols-[repeat(7,minmax(0,1fr))_4.25rem] gap-1.5 sm:gap-2"></div>
+        <div class="flex flex-wrap items-center justify-end gap-3 mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500">
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-50 border border-slate-200 inline-block"></span> Rest</span>
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-600 inline-block"></span> Putted</span>
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-white border-2 border-amber-400 inline-block"></span> Today</span>
+        </div>
       </div>
 
       <!-- Putting History -->
@@ -563,11 +592,43 @@
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <div class="flex items-center justify-between mb-3">
-            <h4 class="text-sm font-semibold text-slate-900">28-Day Putting Consistency</h4>
-            <span id="progress-putting-today-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">Not logged today</span>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <div class="flex flex-wrap items-center gap-2">
+                <h4 class="text-sm font-semibold text-slate-900">Putting Consistency Calendar</h4>
+                <span id="progress-putting-today-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">Not logged today</span>
+              </div>
+              <p id="progress-putting-cal-summary" class="text-[11px] text-slate-500 mt-0.5"></p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-1 bg-slate-100 rounded-xl p-1">
+                <button id="progress-putting-cal-prev" type="button" class="p-1 rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 transition-colors" title="Previous month" aria-label="Previous month">
+                  <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+                <span id="progress-putting-cal-month-label" class="text-xs font-bold text-slate-800 px-2 min-w-[116px] text-center"></span>
+                <button id="progress-putting-cal-next" type="button" class="p-1 rounded-lg text-slate-600 hover:bg-white hover:text-slate-900 transition-colors" title="Next month" aria-label="Next month">
+                  <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <button id="progress-putting-cal-today" type="button" class="hidden px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-semibold text-slate-600">Today</button>
+            </div>
           </div>
-          <div id="progress-putting-grid" class="grid grid-cols-7 gap-2"></div>
+          <div class="grid grid-cols-[repeat(7,minmax(0,1fr))_3.1rem] sm:grid-cols-[repeat(7,minmax(0,1fr))_4.25rem] gap-1.5 sm:gap-2 mb-1.5 text-center">
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Sun</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Mon</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Tue</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Wed</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Thu</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Fri</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Sat</div>
+            <div class="text-[11px] font-bold uppercase tracking-wide text-emerald-700">Week</div>
+          </div>
+          <div id="progress-putting-grid" class="grid grid-cols-[repeat(7,minmax(0,1fr))_3.1rem] sm:grid-cols-[repeat(7,minmax(0,1fr))_4.25rem] gap-1.5 sm:gap-2"></div>
+          <div class="flex flex-wrap items-center justify-end gap-3 mt-3 pt-2.5 border-t border-slate-100 text-[11px] text-slate-500">
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-slate-50 border border-slate-200 inline-block"></span> Rest</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-600 inline-block"></span> Putted</span>
+            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded bg-white border-2 border-amber-400 inline-block"></span> Today</span>
+          </div>
         </div>
 
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
@@ -2250,11 +2311,11 @@
         }
       });
 
-      // 3. Monthly Workout Consistency Calendar & 28-Day Putting Consistency Grid + Putting Progress
+      // 3. Complete-Week Workout & Putting Consistency Calendars + Putting Progress
       renderWorkoutCalendar();
 
       const putting = computePuttingStats();
-      render28DayGrid('progress-putting-grid', putting.loggedDates, 'bg-emerald-600 text-white border-emerald-700');
+      renderPuttingCalendars();
       const progressBadge = document.getElementById('progress-putting-today-badge');
       if (progressBadge) {
         progressBadge.textContent = putting.loggedToday ? 'Logged today' : 'Not logged today';
@@ -3519,24 +3580,206 @@
       renderWorkoutCalendar();
     });
 
-    function render28DayGrid(containerId, loggedDates, activeClass) {
-      const grid = document.getElementById(containerId);
+    let puttingCalYear = new Date().getFullYear();
+    let puttingCalMonth = new Date().getMonth(); // 0-indexed (0 = Jan, 11 = Dec)
+
+    function renderPuttingCalendarInto({ gridId, monthLabelId, todayBtnId, summaryId }) {
+      const grid = document.getElementById(gridId);
       if (!grid) return;
+
+      const now = new Date();
+      const todayISO = getLocalYYYYMMDD(now);
+      const isCurrentMonth = puttingCalYear === now.getFullYear() && puttingCalMonth === now.getMonth();
+
+      const monthDate = new Date(puttingCalYear, puttingCalMonth, 1);
+      const monthLabel = monthDate.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+      const labelEl = document.getElementById(monthLabelId);
+      if (labelEl) labelEl.textContent = monthLabel;
+
+      const todayBtn = document.getElementById(todayBtnId);
+      if (todayBtn) todayBtn.classList.toggle('hidden', isCurrentMonth);
+
+      // Group putting sessions by local YYYY-MM-DD across ALL months (so spillover week days count too)
+      const sessionsByDate = new Map();
+      (state.puttingHistory || []).forEach(sess => {
+        if (!sess || !sess.dateISO) return;
+        const d = new Date(sess.dateISO);
+        const key = Number.isFinite(d.getTime()) ? getLocalYYYYMMDD(d) : String(sess.dateISO).slice(0, 10);
+        if (!sessionsByDate.has(key)) sessionsByDate.set(key, []);
+        sessionsByDate.get(key).push(sess);
+      });
+
+      // Build complete Sun..Sat weeks covering the entire viewed month
+      const firstOfMonth = new Date(puttingCalYear, puttingCalMonth, 1);
+      const lastOfMonth = new Date(puttingCalYear, puttingCalMonth + 1, 0);
+      const gridStart = new Date(firstOfMonth);
+      gridStart.setDate(firstOfMonth.getDate() - firstOfMonth.getDay());
+      const gridEnd = new Date(lastOfMonth);
+      gridEnd.setDate(lastOfMonth.getDate() + (6 - lastOfMonth.getDay()));
+
       const cells = [];
-      for (let i = 27; i >= 0; i--) {
-        const day = new Date();
-        day.setDate(day.getDate() - i);
-        const iso = getLocalYYYYMMDD(day);
-        const hit = loggedDates.has(iso);
-        const label = day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      let totalDaysPutted = 0;
+      let totalMinsShown = 0;
+
+      const weekCursor = new Date(gridStart);
+      while (weekCursor <= gridEnd) {
+        let weekDays = 0;
+        let weekMins = 0;
+        const weekStartDate = new Date(weekCursor);
+        const weekEndDate = new Date(weekCursor);
+        weekEndDate.setDate(weekEndDate.getDate() + 6);
+        const weekStartISO = getLocalYYYYMMDD(weekStartDate);
+        const weekEndISO = getLocalYYYYMMDD(weekEndDate);
+        const isCurrentWeek = todayISO >= weekStartISO && todayISO <= weekEndISO;
+        const isFutureWeek = weekStartISO > todayISO;
+
+        for (let dow = 0; dow < 7; dow++) {
+          const cellDate = new Date(weekCursor);
+          cellDate.setDate(weekCursor.getDate() + dow);
+          const iso = getLocalYYYYMMDD(cellDate);
+          const dayNum = cellDate.getDate();
+          const inViewedMonth = cellDate.getMonth() === puttingCalMonth && cellDate.getFullYear() === puttingCalYear;
+          const daySessions = sessionsByDate.get(iso) || [];
+          const hit = daySessions.length > 0;
+          const isToday = iso === todayISO;
+          const isFuture = iso > todayISO;
+          const dayMins = daySessions.reduce((sum, s) => sum + (parseInt(s.mins, 10) || 0), 0);
+
+          if (hit) {
+            weekDays += 1;
+            weekMins += dayMins;
+          }
+
+          const fullDateLabel = cellDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+          let tooltip = fullDateLabel;
+          if (hit) {
+            const notes = daySessions.map(s => s.note).filter(Boolean).slice(0, 2).join('; ');
+            tooltip = `${fullDateLabel} — ${dayMins} min putting${notes ? ' (' + notes + ')' : ''}`;
+          } else if (isToday) {
+            tooltip = `${fullDateLabel} (Today)`;
+          }
+
+          let baseStyle;
+          if (hit) {
+            baseStyle = inViewedMonth
+              ? 'bg-emerald-600 text-white border-emerald-700 font-bold shadow-xs'
+              : 'bg-emerald-600/85 text-white border-emerald-700/80 font-bold';
+          } else if (!inViewedMonth) {
+            baseStyle = isFuture
+              ? 'bg-slate-50/40 text-slate-300 border-slate-100 border-dashed font-medium'
+              : 'bg-slate-50/70 text-slate-400 border-slate-200/80 border-dashed font-medium';
+          } else if (isFuture) {
+            baseStyle = 'bg-white text-slate-300 border-slate-100 font-medium';
+          } else {
+            baseStyle = 'bg-slate-50 text-slate-600 border-slate-200 font-medium';
+          }
+          const todayRing = isToday ? ' ring-2 ring-amber-400 ring-offset-1' : '';
+          const showMonthTag = !inViewedMonth || dayNum === 1;
+          const shortMo = cellDate.toLocaleDateString(undefined, { month: 'short' });
+
+          cells.push(`
+            <div class="relative h-12 rounded-xl flex flex-col items-center justify-center text-xs border transition-colors ${baseStyle}${todayRing}" title="${tooltip.replace(/"/g, '&quot;')}">
+              ${showMonthTag ? `<span class="text-[9px] leading-none uppercase tracking-tight ${hit ? 'text-emerald-100' : 'text-slate-400'}">${shortMo}</span>` : ''}
+              <span class="leading-tight">${dayNum}</span>
+            </div>
+          `);
+        }
+
+        totalDaysPutted += weekDays;
+        totalMinsShown += weekMins;
+
+        const rangeLabel = `${weekStartDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${weekEndDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+        const weekTooltip = `${rangeLabel}: ${weekDays} / 7 day${weekDays === 1 ? '' : 's'} putting (${weekMins} min)`;
+
+        let weekCellStyle;
+        let weekSubLabel = '';
+        if (weekDays >= 7) {
+          weekCellStyle = 'bg-emerald-50 text-emerald-800 border-emerald-300 font-bold';
+          weekSubLabel = '7/7!';
+        } else if (isFutureWeek && weekDays === 0) {
+          weekCellStyle = 'bg-white text-slate-300 border-slate-100 font-medium';
+        } else if (weekDays > 0) {
+          weekCellStyle = 'bg-emerald-50/70 text-emerald-800 border-emerald-200 font-bold';
+          weekSubLabel = weekMins > 0 ? `${weekMins}m` : (isCurrentWeek ? 'Now' : '');
+        } else {
+          weekCellStyle = 'bg-slate-50 text-slate-400 border-slate-200 font-semibold';
+          weekSubLabel = isCurrentWeek ? 'Now' : '';
+        }
+
         cells.push(`
-          <div class="h-10 rounded-xl flex items-center justify-center text-[11px] font-medium border ${hit ? activeClass : 'bg-slate-50 text-slate-500 border-slate-200'}" title="${label}">
-            <span>${day.getDate()}</span>
+          <div class="h-12 rounded-xl flex flex-col items-center justify-center border text-center px-1 ${weekCellStyle}${isCurrentWeek && weekDays < 7 ? ' ring-1 ring-amber-300' : ''}" title="${weekTooltip.replace(/"/g, '&quot;')}">
+            <span class="text-xs leading-tight tabular-nums">${isFutureWeek && weekDays === 0 ? '—' : `${weekDays}/7`}</span>
+            ${weekSubLabel ? `<span class="text-[9px] leading-none tracking-wide ${weekDays > 0 ? 'text-emerald-700' : 'text-slate-500'} mt-0.5">${weekSubLabel}</span>` : ''}
           </div>
         `);
+
+        weekCursor.setDate(weekCursor.getDate() + 7);
       }
+
       grid.innerHTML = cells.join('');
+
+      const summaryEl = document.getElementById(summaryId);
+      if (summaryEl) {
+        summaryEl.textContent = totalDaysPutted === 0
+          ? 'Complete Sun–Sat weeks • No putting sessions logged in these weeks yet'
+          : `Complete Sun–Sat weeks • ${totalDaysPutted} day${totalDaysPutted === 1 ? '' : 's'} practiced (${totalMinsShown} min total)`;
+      }
     }
+
+    function renderPuttingCalendars() {
+      renderPuttingCalendarInto({
+        gridId: 'progress-putting-grid',
+        monthLabelId: 'progress-putting-cal-month-label',
+        todayBtnId: 'progress-putting-cal-today',
+        summaryId: 'progress-putting-cal-summary'
+      });
+      renderPuttingCalendarInto({
+        gridId: 'putting-grid',
+        monthLabelId: 'putting-cal-month-label',
+        todayBtnId: 'putting-cal-today',
+        summaryId: 'putting-cal-summary'
+      });
+    }
+
+    ['putting-cal-prev', 'progress-putting-cal-prev'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) {
+        btn.addEventListener('click', () => {
+          puttingCalMonth--;
+          if (puttingCalMonth < 0) {
+            puttingCalMonth = 11;
+            puttingCalYear--;
+          }
+          renderPuttingCalendars();
+        });
+      }
+    });
+
+    ['putting-cal-next', 'progress-putting-cal-next'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) {
+        btn.addEventListener('click', () => {
+          puttingCalMonth++;
+          if (puttingCalMonth > 11) {
+            puttingCalMonth = 0;
+            puttingCalYear++;
+          }
+          renderPuttingCalendars();
+        });
+      }
+    });
+
+    ['putting-cal-today', 'progress-putting-cal-today'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) {
+        btn.addEventListener('click', () => {
+          const now = new Date();
+          puttingCalYear = now.getFullYear();
+          puttingCalMonth = now.getMonth();
+          renderPuttingCalendars();
+        });
+      }
+    });
 
     function renderPuttingHistoryList(containerId, hist) {
       const list = document.getElementById(containerId);
@@ -3575,7 +3818,7 @@
 
       document.getElementById('putting-streak').textContent = putting.streak;
       document.getElementById('putting-total').textContent = putting.totalSessions;
-      render28DayGrid('putting-grid', putting.loggedDates, 'bg-emerald-600 text-white border-emerald-700');
+      renderPuttingCalendars();
       renderPuttingHistoryList('putting-history-list', putting.hist);
     }
 
