@@ -1682,7 +1682,7 @@
     }
 
     function getExerciseButtonCount(ex) {
-      if (ex && (ex.id === 'dead-hangs' || ex.id === 'weighted-toe-touches')) {
+      if (ex && (ex.id === 'dead-hangs' || ex.id === 'weighted-toe-touches' || ex.id === 'driving-range')) {
         return ex.sets || 1;
       }
       return Math.max(5, (ex && ex.sets) || 1);
