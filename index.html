@@ -694,9 +694,25 @@
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Category</label>
             <select id="new-ex-cat" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 bg-white">
-              <option value="hip-mobility">Hip Mobility</option>
-              <option value="golf-dentist">Dentist &amp; Golf Add-ons</option>
-              <option value="core-routine">My Current Routine</option>
+              <optgroup label="My Current Routine">
+                <option value="core-routine::Spine &amp; Grip" data-category="core-routine" data-tag="Spine &amp; Grip">Spine &amp; Grip</option>
+                <option value="core-routine::Hamstrings" data-category="core-routine" data-tag="Hamstrings">Hamstrings</option>
+                <option value="core-routine::Chest &amp; Power" data-category="core-routine" data-tag="Chest &amp; Power">Chest &amp; Power</option>
+                <option value="core-routine::Thoracic / Golf" data-category="core-routine" data-tag="Thoracic / Golf">Thoracic / Golf</option>
+                <option value="core-routine::Upper Back / Posture" data-category="core-routine" data-tag="Upper Back / Posture">Upper Back / Posture</option>
+                <option value="core-routine::Arms / Biceps" data-category="core-routine" data-tag="Arms / Biceps">Arms / Biceps</option>
+                <option value="core-routine::Balance &amp; Hips" data-category="core-routine" data-tag="Balance &amp; Hips">Balance &amp; Hips</option>
+              </optgroup>
+              <optgroup label="Hip Mobility">
+                <option value="hip-mobility::Hip Mobility" data-category="hip-mobility" data-tag="Hip Mobility">Hip Mobility</option>
+                <option value="hip-mobility::Hips &amp; Legs" data-category="hip-mobility" data-tag="Hips &amp; Legs">Hips &amp; Legs</option>
+                <option value="hip-mobility::Glutes &amp; Hips" data-category="hip-mobility" data-tag="Glutes &amp; Hips">Glutes &amp; Hips</option>
+              </optgroup>
+              <optgroup label="Dentist &amp; Golf Add-ons">
+                <option value="golf-dentist::Core Stability" data-category="golf-dentist" data-tag="Core Stability">Core Stability</option>
+                <option value="golf-dentist::Dentist Posture" data-category="golf-dentist" data-tag="Dentist Posture">Dentist Posture</option>
+                <option value="golf-dentist::Golf Practice" data-category="golf-dentist" data-tag="Golf Practice">Golf Practice</option>
+              </optgroup>
             </select>
           </div>
           <div>
@@ -900,6 +916,30 @@
         tag: 'Upper Back / Posture'
       },
       {
+        id: 'bicep-curls',
+        name: 'Bicep Curls',
+        category: 'core-routine',
+        type: 'weighted',
+        sets: 5,
+        repsLabel: '5 reps',
+        durationSec: 0,
+        weight: 25,
+        cue: 'Keep elbows pinned at your sides with controlled tempo; builds arm strength and grip stability.',
+        tag: 'Arms / Biceps'
+      },
+      {
+        id: 'incline-bench-press',
+        name: 'Incline Bench Press',
+        category: 'core-routine',
+        type: 'weighted',
+        sets: 5,
+        repsLabel: '5 reps',
+        durationSec: 0,
+        weight: 20,
+        cue: 'Keep shoulder blades pinched back with a controlled descent; builds upper chest pressing power without shrugging.',
+        tag: 'Chest & Power'
+      },
+      {
         id: 'pigeon-stretch',
         name: 'Pigeon Stretch',
         category: 'hip-mobility',
@@ -1048,7 +1088,9 @@
     let weightChartInstance = null;
     let confirmCallback = null;
 
-    function normalizeExercises(exercises) {
+    const SEEDED_DEFAULT_EXERCISE_IDS = ['bicep-curls', 'incline-bench-press'];
+
+    function normalizeExercises(exercises, deletedIds = {}) {
       if (!Array.isArray(exercises)) return;
       exercises.forEach(ex => {
         if (ex.id === 'pigeon-stretch') {
@@ -1059,6 +1101,36 @@
           ex.repsLabel = `${formatDurationFull(ex.durationSec || 30)} a side`;
         } else if (ex.id === 'kb-walk-press-rdl') {
           ex.repsLabel = 'Walking';
+        }
+      });
+
+      // Seed newly added default routine exercises into existing saved states unless explicitly removed
+      const tombstones = deletedIds && typeof deletedIds === 'object' ? deletedIds : {};
+      let insertIdx = exercises.findIndex(ex => ex && ex.id === 'cable-reverse-fly');
+      if (insertIdx === -1) {
+        for (let i = exercises.length - 1; i >= 0; i--) {
+          if (exercises[i] && exercises[i].category === 'core-routine') {
+            insertIdx = i;
+            break;
+          }
+        }
+      }
+      SEEDED_DEFAULT_EXERCISE_IDS.forEach(seedId => {
+        if (tombstones[`ex:${seedId}`]) return;
+        const existingIdx = exercises.findIndex(ex => ex && ex.id === seedId);
+        if (existingIdx !== -1) {
+          insertIdx = existingIdx;
+          return;
+        }
+        const tpl = DEFAULT_EXERCISES.find(ex => ex.id === seedId);
+        if (!tpl) return;
+        const clone = JSON.parse(JSON.stringify(tpl));
+        if (insertIdx >= 0) {
+          exercises.splice(insertIdx + 1, 0, clone);
+          insertIdx++;
+        } else {
+          exercises.push(clone);
+          insertIdx = exercises.length - 1;
         }
       });
     }
@@ -1142,7 +1214,7 @@
         // Ignore storage errors in restricted environments
       }
       ensureSyncMeta(state);
-      normalizeExercises(state.exercises);
+      normalizeExercises(state.exercises, state.syncMeta.deletedIds);
     }
 
     function saveState(opts = false) {
@@ -2384,7 +2456,7 @@
       let reply = '';
 
       // Check for weight update command e.g. "set chest fly to 45" or "increase reverse fly to 25"
-      const weightMatch = lower.match(/(chest fly|thoracic|reverse fly|pallof|face pull).*?(\d+)\s*(lbs|lb)?/);
+      const weightMatch = lower.match(/(chest fly|thoracic|reverse fly|bicep curl|bicep|incline bench|bench press|pallof|face pull).*?(\d+)\s*(lbs|lb)?/);
       if (weightMatch && (lower.includes('set') || lower.includes('increase') || lower.includes('change') || lower.includes('update'))) {
         const newWt = parseInt(weightMatch[2], 10);
         const targetKey = weightMatch[1];
@@ -2530,6 +2602,7 @@
         openConfirm('Remove Exercise', `Remove "${ex.name}" from your routine?`, () => {
           state.exercises = state.exercises.filter(x => x.id !== id);
           delete state.todayCompletedSets[id];
+          recordDeletion(`ex:${id}`);
           saveState({ sections: ['exercises', 'todayCompletedSets'], immediate: true });
           renderExercises();
           showToast('Exercise removed');
@@ -2643,8 +2716,77 @@
       }
     });
 
+    const EXERCISE_SECTION_GROUPS = [
+      { key: 'core-routine', label: 'My Current Routine' },
+      { key: 'hip-mobility', label: 'Hip Mobility' },
+      { key: 'golf-dentist', label: 'Dentist & Golf Add-ons' }
+    ];
+
+    function populateAddCategorySelect() {
+      const select = document.getElementById('new-ex-cat');
+      if (!select) return;
+      const previousValue = select.value;
+
+      // Gather all categories/tags from both default exercises and current user exercises
+      const bySection = {
+        'core-routine': [],
+        'hip-mobility': [],
+        'golf-dentist': []
+      };
+      const seen = {
+        'core-routine': new Set(),
+        'hip-mobility': new Set(),
+        'golf-dentist': new Set()
+      };
+
+      const registerTag = (category, rawTag) => {
+        const sec = bySection[category] ? category : 'core-routine';
+        const tag = (rawTag || '').trim();
+        if (!tag) return;
+        const norm = tag.toLowerCase();
+        if (seen[sec].has(norm)) return;
+        seen[sec].add(norm);
+        bySection[sec].push(tag);
+      };
+
+      DEFAULT_EXERCISES.forEach(ex => registerTag(ex.category, ex.tag));
+      (state.exercises || []).forEach(ex => {
+        if (ex) registerTag(ex.category, ex.tag);
+      });
+
+      select.innerHTML = '';
+      let preferredOptionValue = '';
+      EXERCISE_SECTION_GROUPS.forEach(group => {
+        const tags = bySection[group.key];
+        if (!tags || tags.length === 0) return;
+        const optgroup = document.createElement('optgroup');
+        optgroup.label = group.label;
+        tags.forEach(tag => {
+          const opt = document.createElement('option');
+          opt.value = `${group.key}::${tag}`;
+          opt.dataset.category = group.key;
+          opt.dataset.tag = tag;
+          opt.textContent = tag;
+          optgroup.appendChild(opt);
+          if (!preferredOptionValue && state.activeFilter === group.key) {
+            preferredOptionValue = opt.value;
+          }
+        });
+        select.appendChild(optgroup);
+      });
+
+      if (preferredOptionValue) {
+        select.value = preferredOptionValue;
+      } else if (previousValue && Array.from(select.options).some(o => o.value === previousValue)) {
+        select.value = previousValue;
+      } else if (select.options.length > 0) {
+        select.selectedIndex = 0;
+      }
+    }
+
     // Add Exercise Modal
     document.getElementById('open-add-modal-btn').addEventListener('click', () => {
+      populateAddCategorySelect();
       document.getElementById('add-modal').classList.remove('hidden');
       document.getElementById('add-modal').classList.add('flex');
     });
@@ -2657,7 +2799,12 @@
     document.getElementById('add-exercise-form').addEventListener('submit', e => {
       e.preventDefault();
       const name = document.getElementById('new-ex-name').value.trim();
-      const category = document.getElementById('new-ex-cat').value;
+      const catSelect = document.getElementById('new-ex-cat');
+      const selectedOpt = catSelect.options[catSelect.selectedIndex];
+      const category = (selectedOpt && selectedOpt.dataset.category) || 'core-routine';
+      const tag = (selectedOpt && selectedOpt.dataset.tag) || (
+        category === 'hip-mobility' ? 'Hip Mobility' : category === 'golf-dentist' ? 'Dentist & Golf' : 'Routine'
+      );
       const type = document.getElementById('new-ex-type').value;
       const sets = parseInt(document.getElementById('new-ex-sets').value, 10) || 3;
       const repsRaw = document.getElementById('new-ex-reps').value.trim() || '10';
@@ -2676,11 +2823,12 @@
         durationSec: type === 'timed' && secMatch ? parseInt(secMatch[1], 10) : 60,
         weight: type === 'weighted' ? weight : 0,
         cue,
-        tag: category === 'hip-mobility' ? 'Hip Mobility' : category === 'golf-dentist' ? 'Dentist & Golf' : 'Routine'
+        tag
       });
       saveState({ sections: 'exercises', immediate: true });
       renderExercises();
       document.getElementById('add-exercise-form').reset();
+      populateAddCategorySelect();
       document.getElementById('add-modal').classList.add('hidden');
       document.getElementById('add-modal').classList.remove('flex');
       showToast(`Added ${name}`);
@@ -2778,8 +2926,8 @@
           todayCompletedSets: parsed.todayCompletedSets && typeof parsed.todayCompletedSets === 'object' ? parsed.todayCompletedSets : state.todayCompletedSets,
           legCompletedSteps: parsed.legCompletedSteps && typeof parsed.legCompletedSteps === 'object' ? parsed.legCompletedSteps : state.legCompletedSteps
         };
-        normalizeExercises(state.exercises);
         const importMeta = ensureSyncMeta(state);
+        normalizeExercises(state.exercises, importMeta.deletedIds);
         importMeta.resetAt = 0;
         [
           ...(state.history || []),
@@ -2815,6 +2963,9 @@
         (state.history || []).forEach(h => { if (h && h.id) recordDeletion(h.id, nowMs); });
         const meta = ensureSyncMeta(state);
         meta.resetAt = nowMs;
+        Object.keys(meta.deletedIds).forEach(k => {
+          if (k.startsWith('ex:')) delete meta.deletedIds[k];
+        });
         state.exercises = JSON.parse(JSON.stringify(DEFAULT_EXERCISES));
         state.history = [];
         state.todayCompletedSets = {};
@@ -4225,7 +4376,7 @@
       if (!map || typeof map !== 'object') return out;
       Object.keys(map).forEach(id => {
         const ts = Number(map[id]);
-        if (Number.isFinite(ts) && ts > 0 && (now - ts) < TOMBSTONE_TTL_MS) {
+        if (Number.isFinite(ts) && ts > 0 && (id.startsWith('ex:') || (now - ts) < TOMBSTONE_TTL_MS)) {
           out[id] = ts;
         }
       });
@@ -4304,7 +4455,7 @@
       };
 
       const mergedExercises = pickSection('exercises', JSON.parse(JSON.stringify(DEFAULT_EXERCISES)));
-      normalizeExercises(mergedExercises);
+      normalizeExercises(mergedExercises, mergedDeletedIds);
 
       return {
         ...localClone,
@@ -4882,6 +5033,7 @@
         timerSeconds = timerPreset;
       }
       initDateInputs();
+      populateAddCategorySelect();
       initFirebaseSync();
       renderStats();
       renderExercises();
