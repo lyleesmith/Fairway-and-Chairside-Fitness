@@ -923,8 +923,9 @@
         sets: 5,
         repsLabel: '5 reps',
         durationSec: 0,
-        weight: 25,
-        cue: 'Keep elbows pinned at your sides with controlled tempo; builds arm strength and grip stability.',
+        weight: 10,
+        minWeight: 10,
+        cue: 'Keep elbows pinned at your sides (weight per hand) with controlled tempo; builds arm strength and grip stability.',
         tag: 'Arms / Biceps'
       },
       {
@@ -1101,6 +1102,14 @@
           ex.repsLabel = `${formatDurationFull(ex.durationSec || 30)} a side`;
         } else if (ex.id === 'kb-walk-press-rdl') {
           ex.repsLabel = 'Walking';
+        } else if (ex.id === 'bicep-curls') {
+          ex.minWeight = 10;
+          if (!ex.customWeightSet && ex.weight === 25) {
+            ex.weight = 10;
+          }
+          if (!Number.isFinite(ex.weight) || ex.weight < 10) {
+            ex.weight = 10;
+          }
         }
       });
 
@@ -2462,10 +2471,12 @@
         const targetKey = weightMatch[1];
         const ex = state.exercises.find(e => e.name.toLowerCase().includes(targetKey));
         if (ex && !isNaN(newWt)) {
-          ex.weight = newWt;
+          const minWt = Number.isFinite(ex.minWeight) ? ex.minWeight : 0;
+          ex.weight = Math.max(minWt, newWt);
+          ex.customWeightSet = true;
           saveState({ sections: 'exercises' });
           renderExercises();
-          reply = `Updated <strong>${ex.name}</strong> to <strong>${newWt} lbs</strong>! Keep your form crisp—if you hit all sets cleanly twice in a row, that's your cue to progress.`;
+          reply = `Updated <strong>${ex.name}</strong> to <strong>${ex.weight} lbs</strong>! Keep your form crisp—if you hit all sets cleanly twice in a row, that's your cue to progress.`;
         }
       }
 
@@ -2577,10 +2588,13 @@
         renderExercises();
       } else if (action === 'weight-up' && ex) {
         ex.weight += 5;
+        ex.customWeightSet = true;
         saveState({ sections: 'exercises' });
         renderExercises();
       } else if (action === 'weight-down' && ex) {
-        ex.weight = Math.max(0, ex.weight - 5);
+        const minWt = Number.isFinite(ex.minWeight) ? ex.minWeight : 0;
+        ex.weight = Math.max(minWt, ex.weight - 5);
+        ex.customWeightSet = true;
         saveState({ sections: 'exercises' });
         renderExercises();
       } else if (action === 'time-up' && ex) {
